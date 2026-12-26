@@ -227,10 +227,11 @@ fn skill(word: Option<&str>) -> Result<()> {
     let was = life::skill_state()?;
     let name = life::NAME;
     match (word, was) {
-        (Some("off"), Skill::Theirs) => bail!(l!("The skill {name} here is not the one this program has put, so it stays", "Скилл {name} здесь поставила не эта программа, поэтому он остаётся")),
+        (Some("off"), Skill::Theirs | Skill::Same) => bail!(l!("The skill {name} here is not the one this program has put, so it stays", "Скилл {name} здесь поставила не эта программа, поэтому он остаётся")),
         (Some("off"), _) => { life::skill_take()?; say(l!("The skill {name} is gone", "Скилла {name} больше нет")) }
         (Some(w), _) => bail!("wiki-kit skill [off], {w}"),
         (None, Skill::Theirs) => bail!(l!("Your agents already have another skill {name}, it is not replaced. The text of this one: https://github.com/KirillSachkov/wiki-kit/tree/main/skill/llm-wiki", "У агентов уже есть другой скилл {name}, он не заменён. Текст этого: https://github.com/KirillSachkov/wiki-kit/tree/main/skill/llm-wiki")),
+        (None, Skill::Same) => say(l!("The agents already have this skill {name}, put by another program", "Этот скилл {name} у агентов уже есть, его поставила другая программа")),
         (None, _) => { life::skill_put()?; say(l!("Done: the agents have the skill {name}. It appears in a new chat", "Готово: скилл {name} у агентов есть. Он появится в новом чате")) }
     }
     Ok(())

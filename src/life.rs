@@ -47,7 +47,8 @@ pub fn refresh() -> Result<()> {
 // --- The skill
 
 #[derive(PartialEq, Debug, Clone, Copy)]
-pub enum Skill { Off, Old, On, /// Somebody else's text, or ours edited: it is not touched.
+pub enum Skill { Off, Old, On, /// This very text, put by another program: that one keeps it.
+    Same, /// Somebody else's text, or ours edited: it is not touched.
     Theirs }
 fn folders() -> [PathBuf; 2] { [system::home().join(".agents/skills"), system::home().join(".claude/skills")] }
 /// FNV-1a: written to a file, so it must stay the same in every version of Rust. Git on Windows may have changed the line ends.
@@ -66,6 +67,7 @@ pub fn skill_state() -> Result<Skill> {
     let mine = Bases::read()?.skill;
     let have: Vec<Option<String>> = folders().iter().map(|d| lies(d)).collect();
     Ok(if have.iter().all(Option::is_none) { Skill::Off }
+        else if mine.is_none() && have.iter().all(|h| h.as_ref() == Some(&now)) { Skill::Same }
         else if have.iter().flatten().any(|h| Some(h) != mine.as_ref()) { Skill::Theirs }
         else if have.iter().any(|h| h.as_ref() != Some(&now)) { Skill::Old } else { Skill::On })
 }

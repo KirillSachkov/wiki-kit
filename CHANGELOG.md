@@ -4,6 +4,11 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+- The skill tells agents to read the whole page behind a hit, to ask when the thing chosen was not named, and to use the base's own commands for saving when its rules name them.
+- `wiki-kit skill` recognises the same skill put by a skill library.
+
 ## [0.1.0] - 2026-12-26
 
 The first version.
@@ -16,5 +21,6 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/KirillSachkov/wiki-kit/releases/tag/v0.1.0

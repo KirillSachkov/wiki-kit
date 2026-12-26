@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+- Скилл велит агентам читать всю страницу, а не строку из поиска, спрашивать, если выбранное не названо, и сохранять командами самой базы, если они есть в её правилах.
+- `wiki-kit skill` узнаёт тот же скилл, поставленный библиотекой скиллов.
+
 ## [0.1.0] - 2026-12-26
 
 Первая версия.
@@ -16,5 +21,6 @@
 - Вкладка «Знания» в Herdr с графом в отдельном окне: `wiki-kit herdr`.
 - Скилл `llm-wiki` для агентов: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/KirillSachkov/wiki-kit/releases/tag/v0.1.0
