@@ -9,7 +9,7 @@ The person's instructions name it (`AGENTS.md`, `CLAUDE.md`, global ones too). W
 ## Make an empty one
 
 1. `RULES.md` from [RULES.md](https://github.com/KirillSachkov/wiki-kit/blob/main/skill/start/RULES.md), or the [Russian one](https://github.com/KirillSachkov/wiki-kit/blob/main/skill/start/RULES.ru.md). Its last line names commands of the program: write there instead “After an edit: correct `index.md`, check the links you touched”.
-2. `decisions.md`, `notes.md`, `places.md`, each with a heading and one sentence saying what it is for. Other pages appear with their first record.
+2. `decisions.md`, `notes.md`, `places.md`, each with a heading and one sentence saying what it is for. Other pages appear with their first record. A layout the person or a file of theirs describes wins over this one.
 3. `index.md`, the contents: one line a page, `- [Name](path.md) – what is inside`.
 4. Offer `git init` and a private repository: a history of changes and a copy elsewhere.
 
