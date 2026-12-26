@@ -1,0 +1,349 @@
+//! One base: a folder of Markdown files, read whole. A page is a file that exists, a link is one that stands in its text.
+use crate::{bases::Known, system::slashes};
+use anyhow::{Context, Result};
+use pulldown_cmark::{Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
+use rayon::prelude::*;
+use serde::Deserialize;
+use std::{collections::{BTreeMap, HashMap, HashSet}, fs, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use unicode_normalization::UnicodeNormalization;
+
+/// `wiki.json` in the folder of the base. Every line of it may be left out.
+#[derive(Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct Settings {
+    pub title: Option<String>,
+    /// How this person keeps the base: agents read it before they write.
+    pub rules: Option<String>,
+    /// Folders and pages that are kept, but not read first: an archive, raw material.
+    pub aside: Vec<String>,
+    /// Colour groups of the graph: a folder or a page => "#rrggbb". The first that fits wins.
+    pub colors: serde_json::Map<String, serde_json::Value>,
+    pub index: Option<Index>,
+    /// What a page is for, for those that do not say it themselves.
+    pub about: HashMap<String, String>,
+    /// A folder or a page => after how many days the date in its first paragraph is old.
+    pub fresh: BTreeMap<String, i64>,
+    /// When the person last went through the whole base, YYYY-MM-DD.
+    pub reviewed: Option<String>,
+    /// How often to do it, in days.
+    pub review: Option<i64>,
+}
+/// The table of contents the program writes: `wiki-kit index`.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Index {
+    #[serde(default = "index_file")] pub file: String,
+    /// A text that goes before the list. Links in it are read from the folder of the index.
+    #[serde(default)] pub intro: Option<String>,
+}
+fn index_file() -> String { "index.md".into() }
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum To {
+    Page(usize),
+    /// A file or a folder that exists: in the base but not a page, or outside of it.
+    File(String),
+    /// Nothing is there.
+    Nothing,
+    /// The page is there, the heading is not.
+    NoHeading(usize),
+}
+#[derive(Debug, Clone)]
+pub struct Link { pub to: To, pub raw: String, pub text: String, pub line: usize }
+#[derive(Debug, Clone)]
+pub struct Section { pub heading: String, pub slug: String, pub line: usize, pub start: usize, pub end: usize }
+#[derive(Debug)]
+pub struct Page {
+    /// From the folder of the base, with `/` on every system.
+    pub path: String,
+    pub title: String,
+    /// The first paragraph, without marks.
+    pub lead: String,
+    pub summary: Option<String>,
+    pub text: String,
+    /// Where the text begins after the properties.
+    pub body: usize,
+    pub sections: Vec<Section>,
+    pub links: Vec<Link>,
+    pub aside: bool,
+    pub group: usize,
+    pub changed: u64,
+}
+#[derive(Debug, Clone)]
+pub struct Group { pub name: String, pub color: Option<String> }
+
+pub struct Base {
+    pub name: String,
+    pub root: PathBuf,
+    pub settings: Settings,
+    pub pages: Vec<Page>,
+    pub groups: Vec<Group>,
+    pub stamp: String,
+    by_path: HashMap<String, usize>,
+}
+
+struct Found { path: String, file: PathBuf, size: u64, changed: u64 }
+
+fn key(s: &str) -> String { s.nfc().collect() }
+fn is_page(name: &str) -> bool { name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && ["md", "markdown"].contains(&ext.to_ascii_lowercase().as_str())) }
+/// Whether a path is this folder or page, or lies in it.
+pub fn within(path: &str, place: &str) -> bool {
+    let place = place.trim_end_matches('/');
+    path == place || path.strip_prefix(place).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Pages of a folder. What is hidden, installed or built is nobody's writing; a linked folder would lead out.
+fn walk(root: &Path) -> Result<Vec<Found>> {
+    fn go(dir: &Path, rel: &str, out: &mut Vec<Found>) -> std::io::Result<()> {
+        for e in fs::read_dir(dir)? {
+            let e = e?;
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') { continue }
+            let kind = e.file_type()?;
+            let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+            if kind.is_dir() {
+                // A folder that may not be read takes nothing away from the others.
+                if !["node_modules", "target", "__pycache__"].contains(&name.as_str()) { let _ = go(&e.path(), &path, out); }
+            } else if kind.is_file() && is_page(&name) && let Ok(m) = e.metadata() {
+                let changed = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
+                out.push(Found { path: key(&path), file: e.path(), size: m.len(), changed });
+            }
+        }
+        Ok(())
+    }
+    let mut out = vec![];
+    go(root, "", &mut out).with_context(|| root.display().to_string())?;
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(out)
+}
+fn stamp_of(root: &Path, files: &[Found]) -> String {
+    let mut h = DefaultHasher::new();
+    env!("CARGO_PKG_VERSION").hash(&mut h);
+    root.hash(&mut h);
+    for f in files { (&f.path, f.size, f.changed).hash(&mut h); }
+    for extra in ["wiki.json", ".obsidian/graph.json"] { fs::metadata(root.join(extra)).and_then(|m| m.modified()).ok().hash(&mut h); }
+    format!("{:016x}", h.finish())
+}
+/// Changes whenever a page does. No page is read for it.
+pub fn stamp(root: &Path) -> Result<String> { Ok(stamp_of(root, &walk(root)?)) }
+
+impl Base {
+    pub fn read(known: &Known) -> Result<Base> {
+        let root = known.path.clone();
+        let settings: Settings = match fs::read_to_string(root.join("wiki.json")) {
+            Ok(s) => serde_json::from_str(&s).with_context(|| root.join("wiki.json").display().to_string())?,
+            Err(_) => Settings::default(),
+        };
+        let files = walk(&root)?;
+        let stamp = stamp_of(&root, &files);
+        let mut read: Vec<(Page, Vec<Raw>)> = files.par_iter().filter_map(|f| {
+            // Gone since the folder was listed.
+            let bytes = fs::read(&f.file).ok()?;
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let (mut page, raw) = parse(&f.path, text);
+            page.changed = f.changed / 1_000_000;
+            page.aside = settings.aside.iter().any(|a| within(&f.path, a));
+            Some((page, raw))
+        }).collect();
+        let by_path: HashMap<String, usize> = read.iter().enumerate().map(|(i, (p, _))| (p.path.clone(), i)).collect();
+        // [[Name]] of Obsidian: the page with this name, wherever it lies; the shortest path wins.
+        let mut by_name: HashMap<String, usize> = HashMap::new();
+        for (i, (p, _)) in read.iter().enumerate() {
+            let short = |x: usize| (read[x].0.path.matches('/').count(), read[x].0.path.len());
+            by_name.entry(stem(&p.path).to_lowercase()).and_modify(|x| if short(i) < short(*x) { *x = i }).or_insert(i);
+        }
+        let slugs: Vec<HashSet<&str>> = read.iter().map(|(p, _)| p.sections.iter().map(|s| s.slug.as_str()).collect()).collect();
+        let look = Look { root: &root, by_path: &by_path, by_name: &by_name, slugs: &slugs };
+        let links: Vec<Vec<Link>> = read.par_iter().enumerate().map(|(i, (p, raw))| raw.iter().map(|r| look.resolve(i, &p.path, r)).collect()).collect();
+        for ((p, _), l) in read.iter_mut().zip(links) { p.links = l; }
+        let mut pages: Vec<Page> = read.into_iter().map(|(p, _)| p).collect();
+        let groups = group(&root, &settings, &mut pages);
+        Ok(Base { name: known.name.clone(), root, settings, pages, groups, stamp, by_path })
+    }
+
+    pub fn title(&self) -> &str { self.settings.title.as_deref().unwrap_or(&self.name) }
+    /// The page a person or an agent means: its path in the base, its whole path, its name.
+    pub fn page(&self, word: &str) -> Result<usize> {
+        let plain = key(word.trim_start_matches("./"));
+        let whole = Path::new(word).canonicalize().ok().and_then(|p| p.strip_prefix(&self.root).ok().map(|p| key(&slashes(p))));
+        [Some(plain.clone()), Some(format!("{plain}.md")), whole].into_iter().flatten().find_map(|p| self.by_path.get(&p).copied())
+            .or_else(|| { let low = plain.to_lowercase(); self.pages.iter().position(|p| stem(&p.path).to_lowercase() == low || p.title.to_lowercase() == low) })
+            .with_context(|| l!("There is no page “{word}”", "Страницы «{word}» нет"))
+    }
+    /// Who links to whom, each pair once, no page to itself.
+    pub fn edges(&self) -> Vec<(usize, usize)> {
+        let mut out: Vec<_> = self.pages.iter().enumerate().flat_map(|(i, p)| p.links.iter().filter_map(move |l| match l.to { To::Page(j) | To::NoHeading(j) if j != i => Some((i, j)), _ => None })).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+pub fn stem(path: &str) -> &str { let name = path.rsplit('/').next().unwrap_or(path); name.rsplit_once('.').map_or(name, |(s, _)| s) }
+
+// --- Reading one page
+
+struct Raw { to: String, text: String, line: usize, wiki: bool }
+
+pub fn options() -> Options { Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_WIKILINKS | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS }
+
+fn parse(path: &str, text: String) -> (Page, Vec<Raw>) {
+    let starts: Vec<usize> = std::iter::once(0).chain(text.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i + 1)).collect();
+    let line = |at: usize| starts.partition_point(|s| *s <= at);
+    let mut raw = vec![];
+    let mut sections = vec![Section { heading: String::new(), slug: String::new(), line: 1, start: 0, end: 0 }];
+    let (mut title, mut lead, mut body) = (None::<String>, String::new(), 0);
+    let mut meta: HashMap<String, String> = HashMap::new();
+    let (mut heading, mut paragraph, mut in_meta) = (None::<(HeadingLevel, usize, String)>, false, false);
+    let mut open: Vec<(Raw, bool)> = vec![];
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for (e, at) in Parser::new_ext(&text, options()).into_offset_iter() {
+        match e {
+            Event::Start(Tag::MetadataBlock(_)) => in_meta = true,
+            Event::End(TagEnd::MetadataBlock(_)) => { in_meta = false; body = at.end; }
+            Event::Text(t) if in_meta => {
+                let mut from = 0;
+                for l in t.split_inclusive('\n') {
+                    if let Some((k, v)) = l.split_once(':') && !k.starts_with([' ', '-', '#']) { meta.insert(k.trim().to_lowercase(), v.trim().trim_matches(['"', '\'']).into()); }
+                    // Obsidian keeps links in properties too.
+                    let mut rest = l;
+                    while let Some((_, after)) = rest.split_once("[[") && let Some((inside, tail)) = after.split_once("]]") {
+                        let (to, name) = inside.split_once('|').unwrap_or((inside, inside));
+                        raw.push(Raw { to: to.into(), text: name.into(), line: line(at.start + from), wiki: true });
+                        rest = tail;
+                    }
+                    from += l.len();
+                }
+            }
+            Event::Start(Tag::Heading { level, .. }) => heading = Some((level, at.start, String::new())),
+            Event::End(TagEnd::Heading(_)) => if let Some((level, start, words)) = heading.take() {
+                let words = words.trim().to_owned();
+                if title.is_none() && level == HeadingLevel::H1 { title = Some(words.clone()); }
+                let plain = slug(&words);
+                let n = seen.entry(plain.clone()).and_modify(|n| *n += 1).or_insert(0);
+                let slug = if *n == 0 { plain } else { format!("{plain}-{n}") };
+                sections.last_mut().unwrap().end = start;
+                sections.push(Section { heading: words, slug, line: line(start), start, end: start });
+            },
+            Event::Start(Tag::Paragraph) => paragraph = lead.is_empty(),
+            Event::End(TagEnd::Paragraph) => paragraph = false,
+            Event::Start(Tag::Link { link_type, dest_url, .. }) => open.push((Raw { to: dest_url.into_string(), text: String::new(), line: line(at.start), wiki: matches!(link_type, LinkType::WikiLink { .. }) }, matches!(link_type, LinkType::Autolink | LinkType::Email))),
+            Event::Start(Tag::Image { link_type, dest_url, .. }) => open.push((Raw { to: dest_url.into_string(), text: String::new(), line: line(at.start), wiki: matches!(link_type, LinkType::WikiLink { .. }) }, false)),
+            Event::End(TagEnd::Link | TagEnd::Image) => if let Some((r, outer)) = open.pop() && !outer { raw.push(r); },
+            Event::Text(t) | Event::Code(t) => {
+                if let Some((_, _, words)) = &mut heading { words.push_str(&t); }
+                if paragraph { lead.push_str(&t); }
+                for (r, _) in &mut open { r.text.push_str(&t); }
+            }
+            Event::SoftBreak | Event::HardBreak if paragraph => lead.push(' '),
+            _ => {}
+        }
+    }
+    sections.last_mut().unwrap().end = text.len();
+    let title = meta.get("title").filter(|t| !t.is_empty()).cloned().or(title).filter(|t| !t.is_empty()).unwrap_or_else(|| stem(path).to_owned());
+    let summary = meta.remove("summary").or_else(|| meta.remove("description")).filter(|s| !s.is_empty());
+    (Page { path: path.into(), title, lead: lead.trim().into(), summary, body, text, sections, links: vec![], aside: false, group: 0, changed: 0 }, raw)
+}
+
+/// The address of a heading, as GitHub makes it.
+pub fn slug(heading: &str) -> String {
+    heading.to_lowercase().chars().filter_map(|c| if c == ' ' { Some('-') } else if c.is_alphanumeric() || c == '-' || c == '_' { Some(c) } else { None }).collect()
+}
+
+// --- Where a link leads
+
+struct Look<'a> { root: &'a Path, by_path: &'a HashMap<String, usize>, by_name: &'a HashMap<String, usize>, slugs: &'a [HashSet<&'a str>] }
+
+/// `a/b/../c` => `a/c`. None: it leads out of the base.
+fn join(dir: &str, rel: &str) -> Option<String> {
+    let mut out: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
+    for p in rel.split('/') { match p { "" | "." => {} ".." => { out.pop()?; } p => out.push(p) } }
+    Some(out.join("/"))
+}
+/// `https:`, `mailto:`, `obsidian:`: an address, not a file. One letter is a disk of Windows.
+fn is_address(s: &str) -> bool { s.starts_with("//") || s.split_once(':').is_some_and(|(p, _)| p.len() > 1 && p.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))) }
+
+impl Look<'_> {
+    fn resolve(&self, own: usize, path: &str, r: &Raw) -> Link {
+        Link { to: self.to(own, path, r), raw: r.to.clone(), text: if r.text.is_empty() { r.to.clone() } else { r.text.clone() }, line: r.line }
+    }
+    fn to(&self, own: usize, path: &str, r: &Raw) -> To {
+        if is_address(&r.to) && !r.wiki { return To::File(r.to.clone()) }
+        let (file, anchor) = r.to.split_once('#').unwrap_or((&r.to, ""));
+        let clean = if r.wiki { file.trim().to_owned() } else { percent_encoding::percent_decode_str(file.split('?').next().unwrap_or("")).decode_utf8_lossy().into_owned() };
+        let clean = key(&clean);
+        if clean.is_empty() { return self.at(own, anchor, r.wiki) }
+        let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+        // As Markdown reads it, from the page; as Obsidian does, from the top.
+        let places = if clean.starts_with('/') || r.wiki { [join("", &clean), join(dir, &clean)] } else { [join(dir, &clean), join("", &clean)] };
+        for p in places.iter().flatten() {
+            for name in [p.clone(), format!("{p}.md")] { if let Some(&i) = self.by_path.get(&name) { return self.at(i, anchor, r.wiki) } }
+        }
+        if r.wiki && !clean.contains('/') && let Some(&i) = self.by_name.get(&clean.strip_suffix(".md").unwrap_or(&clean).to_lowercase()) { return self.at(i, anchor, true) }
+        if r.wiki && clean.contains('/') {
+            let tail = format!("/{}.md", clean.strip_suffix(".md").unwrap_or(&clean));
+            if let Some((_, &i)) = self.by_path.iter().filter(|(p, _)| p.ends_with(&tail)).min_by_key(|(p, _)| (p.len(), p.as_str())) { return self.at(i, anchor, true) }
+        }
+        let from = self.root.join(dir);
+        let mut disk = vec![];
+        if let Some(rest) = clean.strip_prefix("~/") { disk.push(crate::system::home().join(rest)); }
+        if Path::new(&clean).is_absolute() { disk.push(PathBuf::from(&clean)); }
+        disk.extend([from.join(&clean), self.root.join(clean.trim_start_matches('/'))]);
+        match disk.into_iter().find(|p| p.exists()) { Some(p) => To::File(slashes(&fs::canonicalize(&p).unwrap_or(p))), None => To::Nothing }
+    }
+    fn at(&self, i: usize, anchor: &str, wiki: bool) -> To {
+        let anchor = percent_encoding::percent_decode_str(anchor).decode_utf8_lossy();
+        // `#^id` is a paragraph of Obsidian, `#a#b` a heading under a heading.
+        if anchor.is_empty() || anchor.starts_with('^') { return To::Page(i) }
+        let last = anchor.rsplit('#').next().unwrap_or("");
+        let have = &self.slugs[i];
+        let wanted = key(&anchor).to_lowercase();
+        if have.contains(wanted.as_str()) || have.contains(slug(last).as_str()) || wiki && have.iter().any(|h| *h == slug(last)) { To::Page(i) } else { To::NoHeading(i) }
+    }
+}
+
+// --- Groups: the colours of the graph
+
+fn group(root: &Path, settings: &Settings, pages: &mut [Page]) -> Vec<Group> {
+    let mut rules: Vec<(String, String)> = settings.colors.iter().filter_map(|(k, v)| Some((k.trim_end_matches('/').to_owned(), v.as_str()?.to_owned()))).filter(|(_, c)| is_color(c)).collect();
+    if rules.is_empty() { rules = obsidian(root); }
+    let mut groups = vec![Group { name: String::new(), color: None }];
+    if !rules.is_empty() {
+        groups.extend(rules.iter().map(|(name, color)| Group { name: name.clone(), color: Some(color.clone()) }));
+        for p in pages.iter_mut() { p.group = rules.iter().position(|(r, _)| within(&p.path, r)).map_or(0, |i| i + 1); }
+    } else {
+        // Folders of the top; one that holds most of the base says little, so its own folders stand for it.
+        let top = |p: &str| p.split_once('/').map(|(a, _)| a.to_owned());
+        let mut many: HashMap<String, usize> = HashMap::new();
+        for p in pages.iter() { if let Some(t) = top(&p.path) { *many.entry(t).or_default() += 1; } }
+        let wide = many.iter().find(|(_, n)| **n * 2 > pages.len()).map(|(t, _)| t.clone());
+        let mut at: BTreeMap<String, usize> = BTreeMap::new();
+        let names: Vec<Option<String>> = pages.iter().map(|p| {
+            let t = top(&p.path)?;
+            if Some(&t) != wide.as_ref() { return Some(t) }
+            Some(match p.path[t.len() + 1..].split_once('/') { Some((sub, _)) => format!("{t}/{sub}"), None => t })
+        }).collect();
+        for n in names.iter().flatten() { at.entry(n.clone()).or_insert(0); }
+        for (i, (name, slot)) in at.iter_mut().enumerate() { *slot = i + 1; groups.push(Group { name: name.clone(), color: None }); }
+        for (p, n) in pages.iter_mut().zip(names) { p.group = n.map_or(0, |n| at[&n]); }
+    }
+    groups
+}
+fn is_color(c: &str) -> bool { c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit()) }
+/// The colours a person has already given in Obsidian: groups by a folder.
+fn obsidian(root: &Path) -> Vec<(String, String)> {
+    let read = || -> Option<serde_json::Value> { serde_json::from_str(&fs::read_to_string(root.join(".obsidian/graph.json")).ok()?).ok() };
+    let Some(v) = read() else { return vec![] };
+    v["colorGroups"].as_array().into_iter().flatten().filter_map(|g| {
+        let place = g["query"].as_str()?.trim().strip_prefix("path:")?.trim().trim_matches('"').trim_end_matches('/').to_owned();
+        Some((place, format!("#{:06x}", g["color"]["rgb"].as_u64()? & 0xff_ffff))).filter(|(p, _)| !p.is_empty() && !p.contains(['"', '*']))
+    }).collect()
+}
+
+/// A line without the marks of Markdown.
+pub fn plain(line: &str) -> String {
+    let mut s = String::new();
+    let row = line.trim_start().starts_with('|');
+    for e in Parser::new_ext(line, options() - Options::ENABLE_YAML_STYLE_METADATA_BLOCKS) { match e { Event::Text(t) | Event::Code(t) | Event::InlineHtml(t) => s.push_str(&t), Event::SoftBreak => s.push(' '), _ => {} } }
+    // A row alone is no table for the parser.
+    if row { s = s.trim().trim_matches('|').split('|').map(str::trim).filter(|c| !c.is_empty()).collect::<Vec<_>>().join(" · "); }
+    s.trim().to_owned()
+}

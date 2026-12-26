@@ -1,0 +1,7 @@
+target/
+out/
+node_modules/
+.DS_Store
+
+*.d.ts
+jsconfig.json

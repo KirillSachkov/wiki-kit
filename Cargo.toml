@@ -1,0 +1,30 @@
+[package]
+name = "wiki-kit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+description = "A knowledge base of plain Markdown files for people and their agents: search, links, a graph, a tab in Herdr and a page in the browser"
+repository = "https://github.com/KirillSachkov/wiki-kit"
+publish = false
+
+[dependencies]
+anyhow = "1"
+getrandom = "0.3"
+percent-encoding = "2"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+rayon = "1"
+rust-stemmers = "1"
+serde = { version = "1", features = ["derive"] }
+# The order stays: people edit these files, and the layout and keys of Herdr too.
+serde_json = { version = "1", features = ["preserve_order"] }
+tiny_http = "0.12"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

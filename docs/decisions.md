@@ -1,0 +1,11 @@
+# Decisions
+
+English · [Русский](decisions.ru.md)
+
+- **The program is apart from the pages (26.12.2026).** The program is public and the same for everybody; a base is a folder the person names. So one program serves several bases, and a private base never comes near a public repository.
+- **Rust (26.12.2026).** Reading a base of 807 pages takes about 40 ms, so nothing has to run in the background: the tab starts the program for each question.
+- **Only real files and real links (26.12.2026).** The graph shows what stands in the folder. A link that leads nowhere is a line of the check.
+- **The tab belongs to this program (26.12.2026).** herdr-kit knows nothing of it beyond the common rules for tabs of other mods.
+- **One skill (26.12.2026).** Reading, recording, research and opening the base are one skill, `llm-wiki`: they share the base and its rules, and a second description would take context in every chat. What a person wants otherwise is in the `RULES.md` of the base.
+- **The page in the browser is local (26.12.2026).** It answers only this computer and needs a key. Reaching a base from a phone needs a decision about who may enter.
+- **No search by meaning (26.12.2026).** Word forms and slips are enough so far; a model would cost a download and time at each start.

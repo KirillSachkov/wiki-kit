@@ -1,0 +1,24 @@
+#!/bin/sh
+# The tab in a real window without the person's screen: the bench of herdr-kit (a container with Herdr) with wiki-kit put into it.
+# Needs Docker and a clone of herdr-kit beside this one, or HERDR_KIT=<folder>.
+#   bench/bench up            the container, the program, a made-up base
+#   bench/bench push          after an edit in src/ or herdr/
+#   bench/bench do <<'S'      steps with a mouse and keys: bench/steps.sh of herdr-kit; pictures land in its bench/shots/
+#   bench/bench sh '…', log, down
+set -eu
+here="$(cd "$(dirname "$0")/.." && pwd)"; kit="${HERDR_KIT:-$here/../herdr-kit}"; export BENCH="${BENCH:-wiki-kit-bench}"
+push() {
+  docker run --rm --cpus 6 -v "$here":/repo:ro -v wiki-kit-cargo:/usr/local/cargo/registry -v wiki-kit-target:/target -e CARGO_TARGET_DIR=/target -w /repo rust:1-bookworm \
+    sh -c 'cargo build --release --locked 2>&1 | grep -E "^(error|warning)|Finished" -A5; cat /target/release/wiki-kit > /dev/null' >&2
+  docker run --rm -v wiki-kit-target:/target:ro rust:1-bookworm cat /target/release/wiki-kit | docker exec -i "$BENCH" sh -c 'mkdir -p ~/.local/bin && cat > /tmp/wiki-kit.new && chmod +x /tmp/wiki-kit.new && mv -f /tmp/wiki-kit.new ~/.local/bin/wiki-kit && wiki-kit herdr && herdr-app check ~/.config/herdr-app/mods/wiki-kit'
+}
+case "${1:-}" in
+  up)
+    "$kit/bench/bench" up
+    docker exec "$BENCH" mkdir -p /root/base
+    dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+    node "$here/tests/seed.mjs" "$dir" "${2:-800}" "${3:-en}"; COPYFILE_DISABLE=1 tar -C "$dir" --no-xattrs -cf - . | docker exec -i "$BENCH" tar -C /root/base -xf -
+    push; docker exec "$BENCH" wiki-kit add /root/base --name shop ;;
+  push) push ;;
+  *) exec "$kit/bench/bench" "$@" ;;
+esac

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wiki-kit</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<body>
+<aside id="side">
+  <header><button id="base" aria-haspopup="menu"></button><span class="gap"></span><button id="hide" class="icon"></button></header>
+  <div id="bases" role="menu" hidden></div>
+  <label class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.800-3.800"/></svg><input id="search" type="search" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+  <nav id="tabs" role="tablist"></nav>
+  <div id="list" tabindex="-1"></div>
+  <footer id="foot"></footer>
+</aside>
+<main>
+  <div id="graph"><canvas id="map" tabindex="0"></canvas>
+    <div class="tools"><button id="show" class="icon"></button><span class="gap"></span><button id="less" class="icon">−</button><button id="more" class="icon">+</button><button id="fit" class="icon"></button></div>
+    <div id="legend"></div>
+  </div>
+  <article id="page" hidden></article>
+</main>
+<div id="say" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
