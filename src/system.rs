@@ -66,7 +66,19 @@ pub fn detached(program: &Path, args: &[&str]) -> Result<()> {
     let mut c = Command::new(program);
     c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(unix)] { use std::os::unix::process::CommandExt; c.process_group(0); }
-    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0000_0208); }
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0000_0208); keep_output(); }
     c.spawn()?;
     Ok(())
+}
+
+/// Windows gives a new program every handle that may be inherited. With our output in its hands, whoever waits for the end of that output would wait for it too.
+#[cfg(windows)]
+fn keep_output() {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" { fn SetHandleInformation(handle: RawHandle, mask: u32, flags: u32) -> i32; }
+    for h in [std::io::stdin().as_raw_handle(), std::io::stdout().as_raw_handle(), std::io::stderr().as_raw_handle()] {
+        // SAFETY: the three handles belong to this process, and only the flag of inheriting changes.
+        if !h.is_null() { unsafe { SetHandleInformation(h, 1, 0); } }
+    }
 }

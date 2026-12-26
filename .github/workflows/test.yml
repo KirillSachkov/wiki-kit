@@ -18,7 +18,7 @@ jobs:
         # GitHub often has no free Mac: a push to main goes without, a pull request and a release don't.
         os: ${{ fromJSON(github.event_name == 'push' && github.ref_type == 'branch' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 12
     defaults:
       run:
         shell: bash
