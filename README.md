@@ -37,6 +37,8 @@ On Windows the first line is `irm https://raw.githubusercontent.com/KirillSachko
 
 Then, as you like: `wiki-kit skill` for your agents, `wiki-kit herdr` for the tab.
 
+**Without the program:** the skill alone is enough to begin. Give your agent the folder [skill/llm-wiki](skill/llm-wiki): it keeps the base with plain files, and the program can come later.
+
 ## Use
 
 **In the browser:** `wiki-kit open`. Search with `/`, press a dot to read its page, switch folders off in the legend; what you keep in the archive stays off the graph. The page answers only this computer and ends by itself.

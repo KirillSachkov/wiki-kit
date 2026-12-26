@@ -253,7 +253,7 @@ fn the_skill_of_somebody_else_stays() {
     h.ok(&["uninstall"]);
     assert_eq!(h.read(".claude/skills/llm-wiki/SKILL.md"), "mine\n");
     // The same text from a skill library: said so, and left to it.
-    for d in [".agents", ".claude"] { for f in ["SKILL.md", "setup.md"] { h.write(&format!("{d}/skills/llm-wiki/{f}"), &fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/llm-wiki").join(f)).unwrap()); } }
+    for d in [".agents", ".claude"] { for f in ["SKILL.md", "setup.md", "files.md"] { h.write(&format!("{d}/skills/llm-wiki/{f}"), &fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/llm-wiki").join(f)).unwrap()); } }
     assert!(h.ok(&["skill"]).contains("already have this skill"));
     assert!(h.fails(&["skill", "off"]).contains("stays"));
 }

@@ -2,14 +2,14 @@
 
 ## Install the program
 
-The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md. It puts one file, `wiki-kit`, into the person's folder of programs and touches nothing else. Done when `wiki-kit version` answers.
+The person may do without it: [files.md](files.md). The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md. It puts one file, `wiki-kit`, into the person's folder of programs and touches nothing else. Done when `wiki-kit version` answers.
 
 ## Connect
 
 Ask the person one question: which folder holds their notes, or should an empty base be made, and where?
 
 - A folder with Markdown files, a vault of Obsidian too: `wiki-kit add <folder>`. Nothing in it changes.
-- None yet: `wiki-kit new <folder>` makes pages for decisions, notes, ideas and places, `RULES.md` and `wiki.json`.
+- None yet: `wiki-kit new <folder>` makes pages for decisions, notes and places, `RULES.md` and `wiki.json`; an idea gets its own file in `ideas/`.
 
 Then `wiki-kit check`, and tell the person the numbers and what is broken. Repair only what they agree to.
 

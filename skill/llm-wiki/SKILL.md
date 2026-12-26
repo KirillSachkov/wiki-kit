@@ -12,10 +12,7 @@ Begin with two commands:
 - `wiki-kit where` prints the folder of the base.
 - `wiki-kit rules` prints the path of this person's own rules. Read that file: it says what lies where, how to save, and what differs from this page. Where the two differ, the rules win.
 
-When the command is missing:
-
-- The folder of the base is known from the person's instructions: read `RULES.md` in it and work with file tools and the commands it names.
-- Otherwise, and when no base is connected: follow [setup.md](setup.md).
+When the command is missing, work by [files.md](files.md): the base is plain files and needs no program. When the command is there and no base is connected, or the person asks to install or set up, follow [setup.md](setup.md).
 
 When the base cannot be reached, say so and go on with what does not depend on it.
 

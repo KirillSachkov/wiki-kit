@@ -195,9 +195,9 @@ fn new(folder: &str, name: Option<&str>) -> Result<()> {
     if at.exists() && fs::read_dir(&at)?.flatten().any(|e| !e.file_name().to_string_lossy().starts_with('.')) { bail!(l!("The folder is not empty. To connect it as it is: wiki-kit add {folder}", "Папка не пустая. Подключить как есть: wiki-kit add {folder}")) }
     fs::create_dir_all(&at)?;
     let files = if lang::russian() {
-        [("RULES.md", include_str!("../skill/start/RULES.ru.md")), ("decisions.md", "# Решения\n\nЧто выбрано и почему. Запись правят на месте: одна тема – одна запись.\n"), ("notes.md", "# Заметки\n\nМысли, выводы и опыт по темам.\n"), ("ideas.md", "# Идеи\n\nИдеи, пока их не взяли в работу.\n"), ("places.md", "# Где что находится\n\nСерверы, сайты, аккаунты, документы. Пароли – в их хранилище, здесь только место.\n")]
+        [("RULES.md", include_str!("../skill/start/RULES.ru.md")), ("decisions.md", "# Решения\n\nЧто выбрано и почему. Запись правят на месте: одна тема – одна запись.\n"), ("notes.md", "# Заметки\n\nМысли, выводы и опыт по темам.\n"), ("places.md", "# Где что находится\n\nСерверы, сайты, аккаунты, документы. Пароли – в их хранилище, здесь только место.\n")]
     } else {
-        [("RULES.md", include_str!("../skill/start/RULES.md")), ("decisions.md", "# Decisions\n\nWhat was chosen and why. A record is edited in place: one topic, one record.\n"), ("notes.md", "# Notes\n\nThoughts, conclusions and experience by topic.\n"), ("ideas.md", "# Ideas\n\nIdeas until they are taken into work.\n"), ("places.md", "# Where things are\n\nServers, sites, accounts, documents. Passwords stay in their storage, here is only the place.\n")]
+        [("RULES.md", include_str!("../skill/start/RULES.md")), ("decisions.md", "# Decisions\n\nWhat was chosen and why. A record is edited in place: one topic, one record.\n"), ("notes.md", "# Notes\n\nThoughts, conclusions and experience by topic.\n"), ("places.md", "# Where things are\n\nServers, sites, accounts, documents. Passwords stay in their storage, here is only the place.\n")]
     };
     for (n, b) in files { fs::write(at.join(n), b)?; }
     fs::write(at.join("wiki.json"), format!("{}\n", serde_json::to_string_pretty(&json!({ "title": l!("Knowledge base", "База знаний"), "rules": "RULES.md", "index": { "file": "index.md" }, "aside": ["raw"], "fresh": { "research": 90 } }))?))?;

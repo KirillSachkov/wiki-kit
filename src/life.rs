@@ -3,7 +3,7 @@ use crate::{bases::Bases, system};
 use anyhow::{Context, Result, bail};
 use std::{fs, path::PathBuf, process::Command};
 
-const SKILL: [(&str, &str); 2] = [("SKILL.md", include_str!("../skill/llm-wiki/SKILL.md")), ("setup.md", include_str!("../skill/llm-wiki/setup.md"))];
+const SKILL: [(&str, &str); 3] = [("SKILL.md", include_str!("../skill/llm-wiki/SKILL.md")), ("setup.md", include_str!("../skill/llm-wiki/setup.md")), ("files.md", include_str!("../skill/llm-wiki/files.md"))];
 pub const NAME: &str = "llm-wiki";
 
 pub fn place() -> PathBuf {

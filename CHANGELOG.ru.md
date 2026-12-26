@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+- Скилл работает и без программы: `files.md` говорит, как завести базу, найти страницу и вести оглавление на одних файлах.
+- В новой базе у каждой идеи свой файл в `ideas/` со статусом, а не одна страница на всех.
+
 ## [0.2.1] - 2026-12-26
 
 - Архива (`aside` в `wiki.json`) на графе больше нет: ни его страниц, ни ссылок, ни переключателя в легенде. В списке страниц и в поиске он остался.
@@ -35,7 +40,8 @@
 - Вкладка «Знания» в Herdr с графом в отдельном окне: `wiki-kit herdr`.
 - Скилл `llm-wiki` для агентов: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1

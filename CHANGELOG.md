@@ -4,6 +4,11 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+- The skill works without the program too: `files.md` says how to make a base, find a page and keep the contents with plain files.
+- A new base keeps a file for each idea in `ideas/`, with its status, instead of one page for all of them.
+
 ## [0.2.1] - 2026-12-26
 
 - The archive (`aside` in `wiki.json`) is off the graph for good: neither its pages nor its links are drawn, and the switch in the legend is gone. The tab and the search still have it.
@@ -35,7 +40,8 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
