@@ -44,6 +44,7 @@ Lies in the folder of the base; every line may be left out.
 
 ## Update, remove
 
+- The tab in Herdr: `wiki-kit herdr`, away with `wiki-kit herdr off`.
 - `wiki-kit upgrade` updates the program, the tab in Herdr and the skill.
 - `wiki-kit uninstall` removes the program, its settings, tab and skill. The pages stay.
 - The skill: `wiki-kit skill` puts it for Claude Code, Codex and other agents of this computer. When a skill library manages their skills (`skl`), add it there instead: `skl get KirillSachkov/wiki-kit@llm-wiki`.

@@ -95,6 +95,5 @@ Runs when the person asks. When `check` says it is time, offer it in one line an
 | The person wants | Command |
 | --- | --- |
 | To see the base and its graph in the browser | `wiki-kit open`, one page: `wiki-kit open <page>` |
-| A tab in the window of Herdr | `wiki-kit herdr`, away with `wiki-kit herdr off` |
 | Another base for a while | `--base <name or folder>` with any command; for good `wiki-kit use <name>` |
-| Connect, tidy, colour, update or remove | [setup.md](setup.md) |
+| A tab beside the chat; connect, tidy, colour, update or remove | [setup.md](setup.md) |
