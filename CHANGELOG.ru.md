@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · Русский
 
-## [Unreleased]
+## [0.4.0] - 2026-12-26
 
 - Скилл смотрит на доске задач (`task-kit`), если она есть, идеи и задачи по теме, и записывает идеи туда.
 - База хранит не только страницы, но и документы: `wiki-kit files` показывает их список, поиск находит их по словам страницы, во вкладке Herdr и в браузере есть список файлов, и они открываются оттуда. `check` называет файлы, о которых не говорит ни одна страница.
@@ -46,7 +46,8 @@
 - Вкладка «Знания» в Herdr с графом в отдельном окне: `wiki-kit herdr`.
 - Скилл `llm-wiki` для агентов: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0

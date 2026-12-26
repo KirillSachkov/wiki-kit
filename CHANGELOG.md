@@ -2,7 +2,7 @@
 
 English · [Русский](CHANGELOG.ru.md)
 
-## [Unreleased]
+## [0.4.0] - 2026-12-26
 
 - The skill asks the board of tasks (`task-kit`), when there is one, for ideas and tasks on the topic, and leaves ideas to it.
 - The base keeps documents, not only pages: `wiki-kit files` lists them, the search finds them by the words of their page, the tab in Herdr and the page in the browser have a list of files and open them. `check` names the files no page tells about.
@@ -46,7 +46,8 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
