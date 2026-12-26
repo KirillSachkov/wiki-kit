@@ -4,6 +4,8 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+- The skill says when a record gets a file of its own and when a page is split, and tells agents to open every page that fits the question.
+
 ## [0.1.1] - 2026-12-26
 
 - The skill tells agents to read the whole page behind a hit, to ask when the thing chosen was not named, and to use the base's own commands for saving when its rules name them.

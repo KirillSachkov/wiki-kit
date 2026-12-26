@@ -21,7 +21,7 @@ When the base cannot be reached, say so and go on with what does not depend on i
 
 ## Read
 
-1. Open the page the rules name for the question. When none fits, run `wiki-kit search "a few words"`. It understands word forms and slips. `--all` adds what the base keeps aside: archives, raw material. `--in <folder>` narrows it. A hit shows one line: read the whole page it stands on before you answer.
+1. Open the page the rules name for the question. When none fits, run `wiki-kit search "a few words"`. It understands word forms and slips. `--all` adds what the base keeps aside: archives, raw material. `--in <folder>` narrows it. A hit shows one line: read the whole page it stands on before you answer. A question often touches two or three topics: open every page that fits.
 2. `wiki-kit links <page>` shows who links to a page and where it leads: the way to what else is known on the topic.
 3. A decision is a strong argument with a date. Check that its reason still holds, and take today's facts (prices, versions, options) from the web. A better option may win: name the old decision and what has changed.
 4. In the answer name the decision, its date and its reason. When the base has nothing on the choice, say so in a few words.
@@ -44,6 +44,8 @@ One fact looked up on the way stays out, and so does research that serves a sing
 **What.** Only what the person said or confirmed. A password or key stays in its storage: record where that is.
 
 **Where.** By the rules of the base. What affects one project goes to that project, what is wider to the base, one record in one place.
+
+Give a file of its own to what lives its own life: an idea with a status, a person, a transcript. What is read together stays on one page of the topic, however long. Split that page when it holds two topics people ask about separately, and link the halves. Each page has one line in the contents that says what is inside, so that the next agent chooses it without opening.
 
 **How.** Search first. Change the entry on the topic in place and keep the replaced choice as “before: … (date)”. A decision holds what was chosen, why, the date and, if there is one, the condition to look at it again. When the reason or the thing chosen was never said, ask once. Route each point of mixed notes separately.
 
