@@ -4,6 +4,10 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+- The archive (`aside` in `wiki.json`) is off the graph for good: neither its pages nor its links are drawn, and the switch in the legend is gone. The tab and the search still have it.
+
 ## [0.2.0] - 2026-12-26
 
 - Everything is faster. Pages that have not changed are read once: on 900 pages the base opens in 15 ms instead of 20 and a search takes 22 ms instead of 30–60; on 10 000 pages it is 50 ms instead of 150.
@@ -31,7 +35,8 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/KirillSachkov/wiki-kit/releases/tag/v0.1.0

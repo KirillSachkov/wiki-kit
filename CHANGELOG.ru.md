@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
+- Архива (`aside` в `wiki.json`) на графе больше нет: ни его страниц, ни ссылок, ни переключателя в легенде. В списке страниц и в поиске он остался.
+
 ## [0.2.0] - 2026-12-26
 
 - Всё стало быстрее. Страницы, которые не менялись, читаются один раз: на 900 страницах база открывается за 15 мс вместо 20, поиск занимает 22 мс вместо 30–60; на 10 000 страниц – 50 мс вместо 150.
@@ -31,7 +35,8 @@
 - Вкладка «Знания» в Herdr с графом в отдельном окне: `wiki-kit herdr`.
 - Скилл `llm-wiki` для агентов: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/KirillSachkov/wiki-kit/releases/tag/v0.1.0

@@ -56,7 +56,7 @@ export class Window {
     closeOverlay(this.p.overlay);
   }
   async find(words) {
-    const a = words ? await ask('search', { words, limit: 300, base: store.m.base.name }).catch(() => null) : null;
+    const a = words ? await ask('search', { words, limit: 300, aside: false, base: store.m.base.name }).catch(() => null) : null;
     if (words && !a || words !== this.search.value().trim()) return;
     this.map.find(a?.hits.map(h => h.path) ?? null);
     this.cx.notify();
@@ -95,7 +95,7 @@ export class Window {
     const found = this.map.found;
     return h_flex().h(50).flex_none().pl(16).pr(10).gap(8).items_center().border_b(1).border_color(t.border)
       .child(icon('graph', 17)).child(div().flex_none().text_size(15).font_semibold().child(m?.base.title ?? L('Knowledge base', 'База знаний')))
-      .children(m ? [div().flex_none().text_size(12.5).text_color(t.muted).child(`${pagesText(m.pages.length)} · ${linksText(m.edges.length / 2)}`)] : [])
+      .children(m ? [div().flex_none().text_size(12.5).text_color(t.muted).child(`${pagesText(m.drawn.pages)} · ${linksText(m.drawn.links)}`)] : [])
       .child(div().flex_1())
       .child(h_flex().w(280).h(30).px(9).gap(7).items_center().rounded(8).border_1().border_color(t.input).child(icon('search', 14, t.dim)).child(div().flex_1().min_w(0).child(Input.new(this.search))).children(found ? [div().flex_none().text_size(12).text_color(t.dim).child(String(found.length))] : []))
       .child(iconButton(t, 'wk-w-less', 'minus', L('Farther', 'Дальше'), () => this.map.zoom(0.7)))
@@ -113,7 +113,6 @@ export class Window {
       .children(some.map(g => chip(`wk-g-${g.i}`, !off.has(g.i), () => {
         if (off.has(g.i)) off.delete(g.i);
         else off.add(g.i);
-      }, dot(color(t, g.i)), div().child(g.name || (some.length > 1 ? L('others', 'остальное') : L('pages', 'страницы'))), div().text_color(t.dim).child(String(g.count)))))
-      .children(m.pages.some(p => p.aside) ? [div().h(1).my(3).bg(t.border), chip('wk-g-aside', this.map.aside, () => (this.map.aside = !this.map.aside), icon('archive', 12), div().child(L('Archive', 'Архив')))] : []);
+      }, dot(color(t, g.i)), div().child(g.name || (some.length > 1 ? L('others', 'остальное') : L('pages', 'страницы'))), div().text_color(t.dim).child(String(g.count)))));
   }
 }

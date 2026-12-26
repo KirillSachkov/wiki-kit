@@ -40,7 +40,7 @@ pub fn answer(memory: &Memory, q: &Value) -> Result<Value> {
         "look" => look(&b, list(Some(&known.name)), key(&bases, &known, &b.stamp))?,
         "graph" => { let g = graph::graph(&b); json!({ "shape": g.shape, "at": g.at.iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>(), "size": g.size.iter().map(|s| (s * 10.0).round() / 10.0).collect::<Vec<_>>() }) }
         "page" => page(&b, b.page(word(q, "path").context("path")?)?, q["html"] == true),
-        "search" => found(&b, word(q, "words").unwrap_or(""), q["limit"].as_u64().unwrap_or(40) as usize),
+        "search" => found(&b, word(q, "words").unwrap_or(""), q["limit"].as_u64().unwrap_or(40) as usize, q["aside"] != false),
         _ => bail!("ask: {what}"),
     })
 }
@@ -53,7 +53,8 @@ fn look(b: &Base, bases: Vec<Value>, stamp: String) -> Result<Value> {
     for (x, y) in &edges { links[*x] += 1; links[*y] += 1; }
     let c = check::check(b)?;
     let mut many = vec![0; b.groups.len()];
-    for p in &b.pages { many[p.group] += 1; }
+    // A legend counts what stands on the graph.
+    for p in b.pages.iter().filter(|p| !p.aside) { many[p.group] += 1; }
     Ok(json!({
         "version": env!("CARGO_PKG_VERSION"), "stamp": stamp, "shape": graph::shape(b, &edges), "bases": bases,
         "base": { "name": b.name, "title": b.title(), "path": b.root, "short": system::short(&b.root) },
@@ -180,8 +181,8 @@ fn safe(to: String) -> String {
     if ["http://", "https://", "mailto:", "page:", "file:", "none:", "#", "obsidian://"].iter().any(|p| low.starts_with(p)) { to } else { "none:".into() }
 }
 
-fn found(b: &Base, words: &str, limit: usize) -> Value {
-    let r = search::search(b, &search::Ask { words, limit, aside: true, folder: None });
+fn found(b: &Base, words: &str, limit: usize, aside: bool) -> Value {
+    let r = search::search(b, &search::Ask { words, limit, aside, folder: None });
     json!({ "words": words, "total": r.total, "hits": r.hits.iter().map(|h| { let p = &b.pages[h.page]; json!({ "path": p.path, "title": p.title, "group": p.group, "aside": p.aside, "heading": h.heading, "line": h.line, "parts": h.parts }) }).collect::<Vec<_>>() })
 }
 

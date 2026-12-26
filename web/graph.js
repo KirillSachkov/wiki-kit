@@ -7,12 +7,9 @@ export const night = matchMedia('(prefers-color-scheme: dark)');
 export class Graph {
   // pick(i | -1): a page was pressed, or the empty place beside them. found: paths, because numbers change with the base.
   constructor(canvas, pick) {
-    Object.assign(this, { canvas, pick, camera: new Camera(), over: -1, chosen: -1, found: null, off: new Set(), aside: true, hold: new Map() });
+    Object.assign(this, { canvas, pick, camera: new Camera(), over: -1, chosen: -1, found: null, off: new Set(), hold: new Map() });
     new ResizeObserver(() => this.resize()).observe(canvas);
-    night.addEventListener('change', () => {
-      this.colors = null;
-      this.draw();
-    });
+    night.addEventListener('change', () => this.draw());
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, e => this.up(e, name === 'pointerup'));
@@ -53,7 +50,7 @@ export class Graph {
   // What is on screen goes into paths once: a drawing then only moves and stretches them.
   sift() {
     const { m, list } = this;
-    this.on = visible(m, { off: this.off, aside: this.aside });
+    this.on = visible(m, this.off);
     this.links = new Path2D();
     for (let n = 0; n < m.edges.length; n += 2) {
       const [a, b] = [m.edges[n], m.edges[n + 1]];
@@ -89,8 +86,10 @@ export class Graph {
     this.draw();
   }
   show(i, move = true) {
+    // A page that is read may be off the graph.
+    if (!this.on?.[i]) i = -1;
     this.chosen = i;
-    if (i >= 0 && move && this.list) {
+    if (i >= 0 && move) {
       const [x, y] = this.camera.screen(this.list[i].x, this.list[i].y);
       const out = x < 60 || y < 60 || x > this.camera.w - 60 || y > this.camera.h - 60;
       if (out) Object.assign(this.camera, { x: this.list[i].x, y: this.list[i].y, k: Math.max(this.camera.k, 0.9) });
@@ -158,7 +157,7 @@ export class Graph {
       c.fit(bounds(list.filter((_, i) => on[i])));
     }
     const x = this.canvas.getContext('2d');
-    const [fg, muted, dim, link, ground] = (this.colors ??= ['--fg', '--muted', '--dim', '--link', '--graph'].map(css));
+    const [fg, muted, dim, link, ground] = ['--fg', '--muted', '--dim', '--link', '--graph'].map(css);
     const place = () => x.setTransform(c.k * this.scale, 0, 0, c.k * this.scale, (c.w / 2 - c.x * c.k) * this.scale, (c.h / 2 - c.y * c.k) * this.scale);
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, this.canvas.width, this.canvas.height);

@@ -35,7 +35,10 @@ export function model(look) {
     near[a].push(b);
     near[b].push(a);
   }
-  return { ...look, pages, tint: pages.map(p => (p.aside ? -1 - p.group : p.group)).join(), near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
+  // How many pages and links the graph has.
+  let linked = 0;
+  for (let n = 0; n < look.edges.length; n += 2) if (!pages[look.edges[n]].aside && !pages[look.edges[n + 1]].aside) linked++;
+  return { ...look, pages, drawn: { pages: pages.filter(p => !p.aside).length, links: linked }, tint: pages.map(p => (p.aside ? -1 - p.group : p.group)).join(), near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
 }
 
 // Folders with their pages: { path, name, count, dirs, pages }.
@@ -176,8 +179,8 @@ export function names(list, pages, on, camera, { first = [], only = null, order 
   }
   return out;
 }
-// Pages that stay on the graph: a folder may be switched off, the archive too.
-export const visible = (m, { off = new Set(), aside = true } = {}) => m.pages.map(p => !off.has(p.group) && (aside || !p.aside));
+// Pages that stand on the graph: none that is kept aside, and a folder may be switched off.
+export const visible = (m, off = new Set()) => m.pages.map(p => !p.aside && !off.has(p.group));
 
 // page:a%20b.md#heading => { page, slug }, file:/x => { file }, https://… => { url }; what leads nowhere is null.
 export function target(address) {

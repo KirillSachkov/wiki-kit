@@ -39,7 +39,7 @@ Then, as you like: `wiki-kit skill` for your agents, `wiki-kit herdr` for the ta
 
 ## Use
 
-**In the browser:** `wiki-kit open`. Search with `/`, press a dot to read its page, switch folders and the archive off in the legend. The page answers only this computer and ends by itself.
+**In the browser:** `wiki-kit open`. Search with `/`, press a dot to read its page, switch folders off in the legend; what you keep in the archive stays off the graph. The page answers only this computer and ends by itself.
 
 ![The base in the browser](docs/images/web.en.png)
 

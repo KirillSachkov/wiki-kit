@@ -9,7 +9,7 @@ const PUSH: f64 = -46.0;
 const CENTRE: f64 = 0.055;
 const NEAR: f64 = 0.85;
 
-/// A place and a size for every page, in the order of the pages.
+/// A place and a size for every page, in the order of the pages; a page kept aside has neither.
 pub struct Graph { pub at: Vec<(f64, f64)>, pub size: Vec<f64>, pub shape: String }
 
 pub fn size(links: usize) -> f64 { (2.4 + 1.15 * (links as f64).sqrt()).min(17.0) }
@@ -20,28 +20,41 @@ fn file(base: &Base) -> PathBuf {
     system::cache_dir().join(format!("graph-{:016x}.json", h.finish()))
 }
 
+/// What is kept aside stays off the graph: it would hide the rest, and it does not move the others either.
 pub fn graph(base: &Base) -> Graph {
-    let edges = base.edges();
-    let mut degree = vec![0; base.pages.len()];
+    let all = base.edges();
+    let on: Vec<usize> = (0..base.pages.len()).filter(|i| !base.pages[*i].aside).collect();
+    let mut number = vec![usize::MAX; base.pages.len()];
+    for (n, i) in on.iter().enumerate() { number[*i] = n; }
+    let edges: Vec<(usize, usize)> = all.iter().map(|(a, b)| (number[*a], number[*b])).filter(|(a, b)| *a != usize::MAX && *b != usize::MAX).collect();
+    let mut degree = vec![0; on.len()];
     for (a, b) in &edges { degree[*a] += 1; degree[*b] += 1; }
-    let size: Vec<f64> = degree.iter().map(|d| size(*d)).collect();
-    let shape = shape(base, &edges);
+    let sizes: Vec<f64> = degree.iter().map(|d| size(*d)).collect();
+    let at = places(base, &on, &edges, &degree, &sizes);
+    let mut g = Graph { at: vec![(0.0, 0.0); base.pages.len()], size: vec![0.0; base.pages.len()], shape: shape(base, &all) };
+    for (n, i) in on.into_iter().enumerate() { g.at[i] = at[n]; g.size[i] = sizes[n]; }
+    g
+}
+fn places(base: &Base, on: &[usize], edges: &[(usize, usize)], degree: &[usize], size: &[f64]) -> Vec<(f64, f64)> {
+    let path = |i: &usize| base.pages[*i].path.as_str();
+    let shape = mark(on.iter().map(path), edges);
     type Kept = (String, HashMap<String, (f64, f64)>);
     let kept: Option<Kept> = fs::read_to_string(file(base)).ok().and_then(|s| serde_json::from_str(&s).ok());
-    let known: Vec<Option<(f64, f64)>> = match &kept { Some((_, m)) => base.pages.iter().map(|p| m.get(&p.path).copied()).collect(), None => vec![None; base.pages.len()] };
-    if kept.is_some_and(|(s, _)| s == shape) && known.iter().all(Option::is_some) { return Graph { at: known.into_iter().flatten().collect(), size, shape } }
-    let at = place(&edges, &degree, &size, &known);
-    let map: HashMap<&str, (f64, f64)> = base.pages.iter().map(|p| p.path.as_str()).zip(at.iter().copied()).collect();
+    let known: Vec<Option<(f64, f64)>> = match &kept { Some((_, m)) => on.iter().map(|i| m.get(path(i)).copied()).collect(), None => vec![None; on.len()] };
+    if kept.is_some_and(|(s, _)| s == shape) && known.iter().all(Option::is_some) { return known.into_iter().flatten().collect() }
+    let at = place(edges, degree, size, &known);
+    let map: HashMap<&str, (f64, f64)> = on.iter().map(path).zip(at.iter().copied()).collect();
     if let Ok(s) = serde_json::to_string(&(&shape, map)) { let _ = system::write_own(&file(base), s.as_bytes()); }
-    Graph { at, size, shape }
+    at
 }
-/// Which pages there are and how they are linked. Most edits leave it as it was, and the picture stands.
-pub fn shape(base: &Base, edges: &[(usize, usize)]) -> String {
+fn mark<'a>(paths: impl Iterator<Item = &'a str>, edges: &[(usize, usize)]) -> String {
     let mut h = DefaultHasher::new();
     (env!("CARGO_PKG_VERSION"), edges).hash(&mut h);
-    for p in &base.pages { p.path.hash(&mut h); }
+    for p in paths { p.hash(&mut h); }
     format!("{:016x}", h.finish())
 }
+/// Which pages there are and how they are linked. Most edits leave it as it was, and the picture stands.
+pub fn shape(base: &Base, edges: &[(usize, usize)]) -> String { mark(base.pages.iter().map(|p| p.path.as_str()), edges) }
 
 /// The way of d3-force: speeds that fade, links that pull by the smaller degree, far pages pushing as one.
 pub fn place(edges: &[(usize, usize)], degree: &[usize], size: &[f64], known: &[Option<(f64, f64)>]) -> Vec<(f64, f64)> {

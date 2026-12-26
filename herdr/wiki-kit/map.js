@@ -35,11 +35,11 @@ function dots(list, box, which, m, grow = 0) {
   return [...by].map(([g, p]) => [g, p.build()]);
 }
 
-const keyOf = (m, off, aside) => [m.base.path, m.shape, m.tint, [...off].sort().join('.'), aside].join('|');
+const keyOf = (m, off) => [m.base.path, m.shape, m.tint, [...off].sort().join('.')].join('|');
 const PLAIN = new Set();
 // The picture of a graph; the one with everything on is kept for the next window. Null: `alive` has said that nobody waits for it any more.
-async function build(cx, m, graph, off, aside, alive) {
-  const key = keyOf(m, off, aside);
+async function build(cx, m, graph, off, alive) {
+  const key = keyOf(m, off);
   if (store.scene?.key === key) return store.scene;
   let began = Date.now();
   const rest = async () => {
@@ -49,8 +49,8 @@ async function build(cx, m, graph, off, aside, alive) {
     return alive();
   };
   const list = points(graph);
-  const box = bounds(list);
-  const on = visible(m, { off, aside });
+  const on = visible(m, off);
+  const box = bounds(list.filter((_, i) => on[i]));
   const order = list.map((_, i) => i).sort((a, b) => list[b].r - list[a].r);
   const pairs = [];
   for (let n = 0; n < m.edges.length; n += 2) if (on[m.edges[n]] && on[m.edges[n + 1]]) pairs.push([m.edges[n], m.edges[n + 1]]);
@@ -65,15 +65,15 @@ async function build(cx, m, graph, off, aside, alive) {
     if (!await rest()) return null;
     made.dots.push(...dots(list, box, some.slice(n, n + DOTS), m));
   }
-  if (!off.size && aside) store.scene = made;
+  if (!off.size) store.scene = made;
   return made;
 }
 // Ahead of time, while the person looks at the tab: the window with the graph then opens with the picture in it.
 export async function prepare(cx) {
   const { m } = store;
-  if (!m || store.scene?.key === keyOf(m, PLAIN, true)) return;
+  if (!m || store.scene?.key === keyOf(m, PLAIN)) return;
   await placeAll();
-  if (placed()) await build(cx, store.m, placed(), PLAIN, true, () => store.m?.shape === m.shape);
+  if (placed()) await build(cx, store.m, placed(), PLAIN, () => store.m?.shape === m.shape);
 }
 
 const layer = (path, col, part = 1) => window.paint_path(path, `${col.slice(0, 7)}${Math.round(part * 255).toString(16).padStart(2, '0')}`).absolute().inset_0();
@@ -88,7 +88,7 @@ const view = (cx, draw) => cx.new(class extends View {
 export class Map_ {
   // pick(i | -1): a page was pressed, or the empty place beside them. found: paths, because numbers change with the base.
   constructor(cx, pick) {
-    Object.assign(this, { cx, pick, camera: new Camera(), over: -1, chosen: -1, found: null, off: new Set(), aside: true, made: null, drag: null, fitted: false, lit: null });
+    Object.assign(this, { cx, pick, camera: new Camera(), over: -1, chosen: -1, found: null, off: new Set(), made: null, drag: null, fitted: false, lit: null });
     this.layers = [];
     this.bright = view(cx, t => div().size_full().relative().children(this.lit?.lines ? [layer(this.lit.lines, t.accent, 0.75)] : []).children((this.lit?.dots ?? []).map(([group, p]) => layer(p, color(t, group)))));
     this.view = view(cx, t => this.draw(t));
@@ -105,7 +105,7 @@ export class Map_ {
     const { m } = store;
     const graph = placed();
     if (!graph) return;
-    const key = keyOf(m, this.off, this.aside);
+    const key = keyOf(m, this.off);
     if (this.made?.key === key) {
       // The same pages, their names may be new.
       this.made.m = m;
@@ -116,7 +116,7 @@ export class Map_ {
     this.cx.spawn(async cx => {
       // Not from within a drawing.
       await cx.sleep(0);
-      const made = await build(cx, m, graph, this.off, this.aside, () => this.making === key);
+      const made = await build(cx, m, graph, this.off, () => this.making === key);
       if (this.making === key) this.take(made, cx);
     });
   }
@@ -164,7 +164,7 @@ export class Map_ {
   show(i) {
     const g = this.made;
     this.chosen = i;
-    if (g?.list[i]) {
+    if (g?.on[i]) {
       Object.assign(this.camera, { x: g.list[i].x, y: g.list[i].y, k: Math.max(this.camera.k, 0.9) });
       this.fitted = true;
     }
@@ -182,13 +182,15 @@ export class Map_ {
   light() {
     const g = this.made;
     if (!g) return null;
-    const i = this.over >= 0 ? this.over : this.chosen;
+    const at = this.over >= 0 ? this.over : this.chosen;
+    // A page that is read may be off the graph.
+    const i = g.on[at] ? at : -1;
     const key = i >= 0 ? `p${i}` : this.found ? 'found' : '';
     if (!key) return null;
     if (this.lit?.key === key && this.lit.of === g && this.lit.found === this.found) return this.lit;
     let which = [];
     let pairs = [];
-    if (i >= 0 && g.on[i]) {
+    if (i >= 0) {
       which = [i, ...g.m.near[i].filter(j => g.on[j])];
       pairs = which.slice(1).map(j => [i, j]);
     } else if (this.found) which = this.found.map(path => g.m.at.get(path)?.i).filter(j => g.on[j]).slice(0, 300);

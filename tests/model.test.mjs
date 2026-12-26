@@ -40,15 +40,16 @@ test('a page is caught near its edge, one switched off is not', () => {
   const at = (i, dx = 0) => (([x, y]) => [x + dx, y])(c.screen(list[i].x, list[i].y));
   assert.equal(hit(list, visible(m), c, ...at(1, 10)), 1);
   assert.equal(hit(list, visible(m), c, ...at(1, 20)), -1);
-  assert.equal(hit(list, visible(m, { off: new Set([1]) }), c, ...at(1)), -1);
-  assert.deepEqual(visible(m, { aside: false }), [true, true, false, false]);
+  assert.equal(hit(list, visible(m, new Set([1])), c, ...at(1)), -1);
+  // What is kept aside is not there at all.
+  assert.deepEqual([visible(m), m.drawn], [[true, true, false, false], { pages: 2, links: 2 }]);
 });
 test('names do not lie on one another', () => {
   const [m, c] = [model(look), new Camera()];
   c.size(800, 600);
   const list = [{ x: 0, y: 0, r: 10 }, { x: 5, y: 0, r: 9 }, { x: 0, y: 100, r: 8 }, { x: 0, y: 200, r: 2 }];
-  assert.deepEqual(names(list, m.pages, visible(m), c).map(n => n.i), [0, 2]);
-  assert.deepEqual(names(list, m.pages, visible(m), c, { first: [1], only: [1, 0] }).map(n => n.i), [1]);
+  assert.deepEqual(names(list, m.pages, m.pages.map(() => true), c).map(n => n.i), [0, 2]);
+  assert.deepEqual(names(list, m.pages, m.pages.map(() => true), c, { first: [1], only: [1, 0] }).map(n => n.i), [1]);
 });
 test('colours: of the person first, then by turns', () => {
   assert.equal(colorOf(look, 2, true, '#777'), '#123456');

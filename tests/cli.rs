@@ -214,6 +214,14 @@ fn a_picture_of_the_graph_stands_until_pages_or_links_change() {
     h.write("shop/b.md", "# B\n\n[c](c.md)\n");
     h.write("shop/c.md", "# C\n");
     assert_ne!(shape().0, first.0);
+
+    // What is kept aside has no place there and moves nobody.
+    let before = h.ask(json!({ "ask": "graph" }));
+    h.write("shop/wiki.json", r#"{ "aside": ["raw"] }"#);
+    h.write("shop/raw/x.md", "# X\n\n[c](../c.md) [b](../b.md)\n");
+    let after = h.ask(json!({ "ask": "graph" }));
+    assert_eq!((&after["at"].as_array().unwrap()[..6], &after["size"][3]), (&before["at"].as_array().unwrap()[..], &json!(0.0)));
+    assert_eq!(h.ask(json!({ "ask": "look" }))["groups"].as_array().unwrap().iter().map(|g| g["count"].as_u64().unwrap()).sum::<u64>(), 3);
 }
 
 #[test]

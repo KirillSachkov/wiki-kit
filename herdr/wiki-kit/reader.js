@@ -98,7 +98,7 @@ export class Reader {
       .child(iconButton(t, 'wk-back', 'chevron-left', L('Back', 'Назад'), () => this.back(), { size: 15 }))
       .child(div().id('wk-path').flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).tooltip(p?.file ?? '').child(this.at.path))
       .children(p ? [
-        ...(this.graph ? [iconButton(t, 'wk-on-graph', 'graph', L('Show on the graph', 'Показать на графе'), () => this.graph(p.path))] : []),
+        ...(this.graph && !p.aside ? [iconButton(t, 'wk-on-graph', 'graph', L('Show on the graph', 'Показать на графе'), () => this.graph(p.path))] : []),
         iconButton(t, 'wk-file', 'file-text', L('Open in Files', 'Открыть в файлах'), () => {
           openFile(p.file);
           close?.();

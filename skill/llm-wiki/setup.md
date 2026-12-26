@@ -35,7 +35,7 @@ Lies in the folder of the base; every line may be left out.
 
 | Line | Means |
 | --- | --- |
-| `aside` | Folders and pages kept but not read first: search takes them with `--all`, the graph can hide them |
+| `aside` | Folders and pages kept but not read first: search takes them with `--all`, the graph leaves them out |
 | `colors` | Colours of the graph by folder; without it the groups of Obsidian, then colours of its own |
 | `index` | `wiki-kit index` writes the table of contents into this file, after the text of `intro`. Never edit that file by hand |
 | `about` | A line for the table of contents, for a page whose first paragraph does not say what it is for |

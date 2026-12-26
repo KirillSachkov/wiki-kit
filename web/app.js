@@ -170,7 +170,7 @@ function legend() {
     legend();
   } }, ...kids);
   const some = m.groups.map((g, i) => ({ ...g, i })).filter(g => g.count);
-  $('legend').replaceChildren(...some.map(g => chip(!graph.off.has(g.i), () => (graph.off.has(g.i) ? graph.off.delete(g.i) : graph.off.add(g.i)), dot(g.i), g.name || (some.length > 1 ? L('others', 'остальное') : L('pages', 'страницы')), el('i', {}, String(g.count)))), ...(m.pages.some(p => p.aside) ? [chip(graph.aside, () => (graph.aside = !graph.aside), draw(ICON.archive), L('Archive', 'Архив'))] : []));
+  $('legend').replaceChildren(...some.map(g => chip(!graph.off.has(g.i), () => (graph.off.has(g.i) ? graph.off.delete(g.i) : graph.off.add(g.i)), dot(g.i), g.name || (some.length > 1 ? L('others', 'остальное') : L('pages', 'страницы')), el('i', {}, String(g.count)))));
 }
 
 // --- One page

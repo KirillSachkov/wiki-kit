@@ -6,6 +6,7 @@ English · [Русский](decisions.ru.md)
 - **Rust (26.12.2026).** A base of 900 pages answers in about 15 ms, so nothing has to run in the background: the tab starts the program for each question.
 - **What was read is kept in the cache (26.12.2026).** Pages already taken apart and their texts lie in the cache folder of the user, readable by them alone, and hold for a file while its size and time are the same. Deleting them only makes the next question slower; `uninstall` takes them away.
 - **Only real files and real links (26.12.2026).** The graph shows what stands in the folder. A link that leads nowhere is a line of the check.
+- **No archive on the graph (26.12.2026).** What is kept aside may be most of a base and hides the pages that are read. The owner found it superfluous, a switch for it too.
 - **The tab belongs to this program (26.12.2026).** herdr-kit knows nothing of it beyond the common rules for tabs of other mods.
 - **One skill (26.12.2026).** Reading, recording, research and opening the base are one skill, `llm-wiki`: they share the base and its rules, and a second description would take context in every chat. What a person wants otherwise is in the `RULES.md` of the base.
 - **The page in the browser is local (26.12.2026).** It answers only this computer and needs a key. Reaching a base from a phone needs a decision about who may enter.
