@@ -7,6 +7,7 @@ English · [Русский](CHANGELOG.ru.md)
 - The skill asks the board of tasks (`task-kit`), when there is one, for ideas and tasks on the topic, and leaves ideas to it.
 - The base keeps documents, not only pages: `wiki-kit files` lists them, the search finds them by the words of their page, the tab in Herdr and the page in the browser have a list of files and open them. `check` names the files no page tells about.
 - The skill puts a document into the base itself: what it says on a page, the file beside it in `attachments/`.
+- The skill is shorter: how to keep a document stands in a file of its own, read only when there is one to keep.
 - The graph in Herdr opens in the right panel, and a button spreads it over the whole window. A page stands under the map, or beside it in a wide panel; after the whole window the tab goes on with the same page.
 
 ## [0.3.0] - 2026-12-26

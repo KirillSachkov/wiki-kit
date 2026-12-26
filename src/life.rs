@@ -3,7 +3,7 @@ use crate::{bases::Bases, system};
 use anyhow::{Context, Result, bail};
 use std::{fs, path::PathBuf, process::Command};
 
-const SKILL: [(&str, &str); 3] = [("SKILL.md", include_str!("../skill/llm-wiki/SKILL.md")), ("setup.md", include_str!("../skill/llm-wiki/setup.md")), ("files.md", include_str!("../skill/llm-wiki/files.md"))];
+const SKILL: [(&str, &str); 4] = [("SKILL.md", include_str!("../skill/llm-wiki/SKILL.md")), ("setup.md", include_str!("../skill/llm-wiki/setup.md")), ("documents.md", include_str!("../skill/llm-wiki/documents.md")), ("files.md", include_str!("../skill/llm-wiki/files.md"))];
 pub const NAME: &str = "llm-wiki";
 
 pub fn place() -> PathBuf {
@@ -60,7 +60,8 @@ fn sum(texts: impl Iterator<Item = String>) -> String {
 fn lies(dir: &std::path::Path) -> Option<String> {
     let at = dir.join(NAME);
     if fs::symlink_metadata(&at).is_err() { return None }
-    Some(sum(SKILL.iter().map(|(n, _)| fs::read_to_string(at.join(n)).unwrap_or_default())))
+    // A file an earlier version did not have adds nothing, so its skill is still known as ours.
+    Some(sum(SKILL.iter().filter_map(|(n, _)| fs::read_to_string(at.join(n)).ok())))
 }
 pub fn skill_state() -> Result<Skill> {
     let now = sum(SKILL.iter().map(|(_, b)| (*b).to_owned()));
