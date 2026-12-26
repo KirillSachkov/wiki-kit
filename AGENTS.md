@@ -21,6 +21,7 @@ This repository is public. Code, tests, pictures and commits use invented names:
 
 ## Rules
 
+- A file that is no page is a document: listed, found by its page, opened, never read (`Doc` in `src/base.rs`).
 - Only files that exist are pages and only links that stand in their text are links. A broken one is a line of the check, never a dot of the graph.
 - The program writes into a base only the table of contents, and only when asked; `new` fills an empty folder.
 - Rules of one person live in the `RULES.md` of their base, so the skill stays the same for everybody.

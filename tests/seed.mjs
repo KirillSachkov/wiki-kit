@@ -41,4 +41,21 @@ write('people.md', `# ${T.people}\n\n- **Anna** – ${ru ? 'склад и дос
 write('places.md', `# ${T.places}\n\n| ${ru ? 'Что' : 'What'} | ${ru ? 'Где' : 'Where'} |\n| --- | --- |\n| ${ru ? 'Сайт' : 'Site'} | \`shop.example\` |\n| ${ru ? 'Почтовый сервер' : 'Mail server'} | \`mail.shop.example\` |\n\n[${T.people}](people.md)\n`);
 write('ideas.md', `# ${T.ideas}\n\n${choices.slice(0, 3).map((c, i) => `## ${topics[i + 4].name}\n\n${pick(lines)} [${topics[i + 4].name}](${topics[i + 4].file})`).join('\n\n')}\n`);
 write('index.md', `# ${T.index}\n\n${[...topics.map(t => [t.name, t.file]), [T.dec, 'me/decisions.md'], [T.now, 'me/now.md'], [T.people, 'people.md'], [T.places, 'places.md'], [T.ideas, 'ideas.md']].map(([n, f]) => `- [${n}](${f})`).join('\n')}\n`);
+write('documents/office.md', ru
+  ? `# Аренда офиса\n\n[Договор · PDF](attachments/office/договор-аренды-2026.pdf) · [График платежей · CSV](attachments/office/платежи.csv)\n\nДо 31.05.2027, продлить можно за месяц. Сверено 2026-12-20. [${T.places}](../places.md)\n\n## Для оплаты\n\n\`\`\`text\nПолучатель: ООО «Дом на набережной»\nСчёт: 0000 0000 0000 0000\n\`\`\`\n\n| Месяц | Сумма |\n| --- | --- |\n| Январь | 90 000 |\n| Февраль | 90 000 |\n`
+  : `# Rent of the office\n\n[The contract · PDF](attachments/office/rent-contract-2026.pdf) · [Payments · CSV](attachments/office/payments.csv)\n\nUntil 2027-05-31, a month's notice to prolong. Checked 2026-12-20. [${T.places}](../places.md)\n\n## To pay\n\n\`\`\`text\nTo: House on the Quay\nAccount: 0000 0000 0000 0000\n\`\`\`\n\n| Month | Sum |\n| --- | --- |\n| January | 900 |\n| February | 900 |\n`);
+// The smallest PDF with a word in it.
+const pdf = () => {
+  const text = 'BT /F1 24 Tf 60 700 Td (Rent contract 2026) Tj ET';
+  const parts = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${text.length}>>stream\n${text}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let out = '%PDF-1.4\n';
+  const at = parts.map((p, i) => {
+    const from = out.length;
+    out += `${i + 1} 0 obj${p}endobj\n`;
+    return from;
+  });
+  return `${out}xref\n0 6\n0000000000 65535 f \n${at.map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${out.length}\n%%EOF\n`;
+};
+write(`documents/attachments/office/${ru ? 'договор-аренды-2026' : 'rent-contract-2026'}.pdf`, pdf());
+write(`documents/attachments/office/${ru ? 'платежи' : 'payments'}.csv`, ru ? 'Месяц,Сумма\nЯнварь,90000\nФевраль,90000\n' : 'Month,Sum\nJanuary,900\nFebruary,900\n');
 write('wiki.json', `${JSON.stringify({ title: ru ? 'Магазин' : 'Shop', aside: ['research/sources'] }, null, 2)}\n`);

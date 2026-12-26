@@ -11,6 +11,8 @@ pub struct Check {
     pub alone: Vec<usize>,
     /// (page, days since the date it names)
     pub old: Vec<(usize, i64)>,
+    /// Documents no page tells about: nobody finds them by what they say.
+    pub loose: Vec<usize>,
     pub index: Option<String>,
     /// Days since the person went through the base, when it is time to do it again.
     pub review: Option<i64>,
@@ -31,7 +33,7 @@ pub fn check(base: &Base) -> Result<Check> {
     }).collect();
     let index = match &base.settings.index { Some(x) if fs::read_to_string(base.root.join(&x.file)).unwrap_or_default() != contents(base)? => Some(x.file.clone()), _ => None };
     let review = base.settings.reviewed.as_deref().and_then(|d| dates(d).pop()).map(|d| now - d).filter(|age| *age > base.settings.review.unwrap_or(30));
-    Ok(Check { broken, alone: (0..base.pages.len()).filter(|i| !linked[*i]).collect(), old, index, review })
+    Ok(Check { broken, alone: (0..base.pages.len()).filter(|i| !linked[*i]).collect(), loose: base.docs.iter().enumerate().filter(|(_, d)| !d.aside && !d.near && d.pages.is_empty()).map(|(i, _)| i).collect(), old, index, review })
 }
 
 /// Days since 1970-01-01.

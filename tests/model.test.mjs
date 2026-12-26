@@ -1,7 +1,7 @@
 // What the tab and the page in the browser share: node --test tests/*.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { above, ago, bounds, Camera, colorOf, hit, lineAt, model, names, newest, points, recent, rows, target, tree, visible } from '../herdr/wiki-kit/model.js';
+import { above, ago, bounds, Camera, colorOf, documents, hit, kindOf, lineAt, model, names, newest, points, recent, rows, sizeOf, target, tree, visible } from '../herdr/wiki-kit/model.js';
 
 const look = { groups: [{ name: '' }, { name: 'topics' }, { name: 'raw', color: '#123456' }], pages: [['index.md', 'Shop', 0, 2, 0, 3], ['topics/pay.md', 'Payments', 1, 1, 0, 9], ['topics/old/x.md', 'X', 1, 1, 1, 1], ['raw/t.md', 'T', 2, 0, 1, 5]], edges: [0, 1, 1, 0, 0, 2] };
 const graph = { at: [0, 0, 100, 0, 0, 100, 300, 300], size: [10, 6, 5, 4] };
@@ -95,4 +95,10 @@ test('a dot stays in sight when the map grows small', () => {
   assert.deepEqual(c.screen(0, 300), [200, 350]);
   c.keep({ x: -900, y: 300 });
   assert.deepEqual(c.screen(-900, 300), [50, 350]);
+});
+test('documents know their page, the newest first', () => {
+  const m = model({ pages: [['a.md', 'A', 0, 0, 0, 1]], edges: [], groups: [], files: [['x/old.pdf', 900, 1, 0, 0], ['raw/y.json', 1, 9, -1, 1], ['new.tar.gz', 2.5 * 1048576, 5, -1, 0]] });
+  assert.deepEqual(documents(m.files).map(f => [f.name, f.page?.title ?? null]), [['new.tar.gz', null], ['old.pdf', 'A']]);
+  assert.deepEqual([sizeOf(900), sizeOf(1025), sizeOf(2.5 * 1048576)], [[900, 'B'], [2, 'KB'], [2.5, 'MB']]);
+  assert.deepEqual([kindOf('a.b.pdf'), kindOf('README')], ['PDF', '']);
 });

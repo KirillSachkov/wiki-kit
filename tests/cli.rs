@@ -177,6 +177,26 @@ fn a_window_gets_the_base_its_graph_and_a_page() {
 }
 
 #[test]
+fn the_base_keeps_documents_beside_their_pages() {
+    let h = Home::shop(&[("contracts.md", "# Rent of the office\n\n[The contract](attachments/contracts/office%202026.pdf) until May.\n"), ("photos.md", "# Photos\n\n[All](attachments/photos/)\n"), ("attachments/contracts/office 2026.pdf", "%PDF"), ("attachments/photos/one.png", "x"), ("lost.csv", "a,b"), ("raw/old.json", "{}"), (".secret/key.txt", "x"), ("wiki.json", r#"{"aside":["raw"]}"#)]);
+    let names = |args: &[&str]| { let mut all = vec!["files", "--json"]; all.extend(args); let v: Value = serde_json::from_str(&h.ok(&all)).unwrap(); let mut l: Vec<String> = v.as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap().to_owned()).collect(); l.sort(); l };
+    assert_eq!(names(&[]), ["attachments/contracts/office 2026.pdf", "attachments/photos/one.png", "lost.csv"]);
+    // By the words of the page and of the link, in any form.
+    for q in ["rents", "contract", "office pdf"] { assert_eq!(names(&[q]), ["attachments/contracts/office 2026.pdf"], "{q}"); }
+    assert_eq!(names(&["old", "--all"]), ["raw/old.json"]);
+    assert_eq!(h.check()["loose"], json!(["lost.csv"]));
+    assert!(h.ok(&["links", "contracts"]).contains("office 2026.pdf"));
+    let look = h.ask(json!({ "ask": "look" }));
+    let row = look["files"].as_array().unwrap().iter().find(|f| f[0] == "attachments/contracts/office 2026.pdf").unwrap().clone();
+    assert_eq!((row[1].clone(), look["pages"][row[3].as_u64().unwrap() as usize][0].clone()), (json!(4), json!("contracts.md")));
+    assert_eq!(h.ask(json!({ "ask": "page", "path": "contracts.md" }))["files"][0]["inside"], "attachments/contracts/office 2026.pdf");
+    assert_eq!(h.ask(json!({ "ask": "search", "words": "contract" }))["files"], json!(["attachments/contracts/office 2026.pdf"]));
+    // A document that came or went is news for a window.
+    h.write("shop/new.txt", "x");
+    assert_ne!(h.ask(json!({ "ask": "look", "have": look["stamp"] }))["same"], true);
+}
+
+#[test]
 fn what_is_remembered_is_never_older_than_the_files() {
     let h = Home::shop(&[("a.md", "# First\n\nabout delivery [b](b.md)\n"), ("b.md", "# Second\n\nabout payment\n")]);
     let kept = |start: &str| fs::read_dir(h.at("cache")).unwrap().map(|e| e.unwrap().path()).find(|p| p.file_name().unwrap().to_str().unwrap().starts_with(start)).unwrap();
@@ -281,7 +301,7 @@ fn http(port: u16, head: &str, body: &str) -> String {
 }
 #[test]
 fn the_page_in_the_browser_answers_only_its_person() {
-    let h = Home::shop(&[("a.md", "# A\n"), ("one.svg", "<svg/>")]);
+    let h = Home::shop(&[("a.md", "# A\n"), ("one.svg", "<svg/>"), ("папка/договор 1.pdf", "%PDF"), ("page.html", "<script>1</script>"), (".git/config", "x")]);
     h.write("secret.svg", "<svg/>");
     let at = h.ok(&["open", "--print", "a"]);
     assert!(at.trim().ends_with("#/page/a%2Emd"), "{at}");
@@ -299,6 +319,12 @@ fn the_page_in_the_browser_answers_only_its_person() {
     assert_eq!(code(format!("POST /ask HTTP/1.1\r\nHost: shop.example\r\n{cookie}"), look), "403");
     let picture = |p: PathBuf| code(format!("GET /file?path={} HTTP/1.1\r\n{host}\r\n{cookie}", p.to_str().unwrap().replace('\\', "%5C").replace(' ', "%20")), "");
     assert_eq!((picture(h.at("shop/one.svg")), picture(h.at("secret.svg"))), ("200".into(), "404".into()));
+    let file = |p: &str| http(port, &format!("GET /file?path={p} HTTP/1.1\r\n{host}\r\n{cookie}"), "");
+    let pdf = file("%D0%BF%D0%B0%D0%BF%D0%BA%D0%B0/%D0%B4%D0%BE%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%201.pdf");
+    assert!(pdf.contains("application/pdf") && pdf.contains("inline") && pdf.ends_with("%PDF"), "{pdf}");
+    assert!(file("page.html").contains("attachment"), "a page of somebody else runs nowhere");
+    for p in ["../secret.svg", ".git/config", "", "%D0%BF%D0%B0%D0%BF%D0%BA%D0%B0"] { assert!(file(p).starts_with("HTTP/1.1 404"), "{p}"); }
+    assert!(http(port, &format!("GET /file?path=one.svg HTTP/1.1\r\n{host}"), "").starts_with("HTTP/1.1 403"));
     assert_eq!(h.ok(&["open", "--print"]).split("key=").nth(1).unwrap().trim(), key, "one page for all");
     h.ok(&["stop"]);
     assert!(!h.at("cache/server.json").exists());

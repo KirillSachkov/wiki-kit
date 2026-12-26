@@ -1,5 +1,5 @@
 // The base in the browser. It asks the program (src/ask.rs) the same questions as the tab in Herdr; model.js is the tab's own.
-import { above, ago, colorOf, model, newest, recent, rows, target, tree } from './model.js';
+import { above, ago, colorOf, documents, kindOf, model, newest, recent, rows, sizeOf, target, tree } from './model.js';
 import { Graph, night } from './graph.js';
 
 // The program writes its language into the page.
@@ -30,7 +30,7 @@ const draw = d => {
   }
   return s;
 };
-const ICON = { right: ['m9 6 6 6-6 6'], down: ['m6 9 6 6 6-6'], left: ['m15 6-6 6 6 6'], x: ['M6 6l12 12', 'M18 6 6 18'], side: ['M4 5h16v14H4z', 'M10 5v14'], wide: ['M8 4H4v4', 'M16 4h4v4', 'M8 20H4v-4', 'M16 20h4v-4'], archive: ['M3 5h18v4H3z', 'M5 9v10h14V9', 'M10 13h4'], check: ['m5 12 5 5 9-10'], plus: ['M12 5v14', 'M5 12h14'] };
+const ICON = { right: ['m9 6 6 6-6 6'], down: ['m6 9 6 6 6-6'], left: ['m15 6-6 6 6 6'], x: ['M6 6l12 12', 'M18 6 6 18'], side: ['M4 5h16v14H4z', 'M10 5v14'], wide: ['M8 4H4v4', 'M16 4h4v4', 'M8 20H4v-4', 'M16 20h4v-4'], archive: ['M3 5h18v4H3z', 'M5 9v10h14V9', 'M10 13h4'], check: ['m5 12 5 5 9-10'], file: ['M14 3H6v18h12V7z', 'M14 3v4h4', 'M9 13h6', 'M9 17h6'], plus: ['M12 5v14', 'M5 12h14'] };
 
 const state = { m: null, tab: 'pages', open: new Set(), found: null, page: null, stamp: null, bases: [], trail: 0 };
 
@@ -80,6 +80,13 @@ const when = ms => {
   const [n, unit] = ago(ms);
   return unit === 'now' ? L('now', 'сейчас') : `${n} ${{ min: L('min', 'мин'), hour: L('h', 'ч'), day: L('d', 'дн'), month: L('mo', 'мес') }[unit]}`;
 };
+const fileAt = path => `/file?path=${encodeURIComponent(path)}&base=${encodeURIComponent(state.m.base.name)}`;
+// A document opens in a tab of its own, what the browser cannot show is saved. The page about it is one press away.
+function doc(f) {
+  const [n, unit] = sizeOf(f.size);
+  const size = `${String(n).replace('.', L('.', ','))} ${{ B: L('B', 'Б'), KB: L('KB', 'КБ'), MB: L('MB', 'МБ') }[unit]}`;
+  return el('div.doc', {}, el('a.row', { href: fileAt(f.path), target: '_blank', rel: 'noreferrer', title: f.path }, draw(ICON.file), el('div', {}, el('div.name', {}, f.name), el('div.sub', {}, [kindOf(f.name), size, f.page === undefined ? null : f.page?.title ?? L('no page tells about it', 'о нём нет страницы')].filter(Boolean).join(' · ')))), f.page && el('button.icon', { onclick: read(f.page), title: L('What it says', 'Что в нём'), 'aria-label': L('What it says', 'Что в нём') }, draw(ICON.right)));
+}
 function list() {
   const { m } = state;
   const out = [];
@@ -87,7 +94,9 @@ function list() {
   let here = 0;
   if (!m) return $('list').replaceChildren(...start());
   if (state.found) {
-    if (!state.found.hits.length) out.push(el('div.empty', {}, L('Nothing found. Fewer words or another form may help.', 'Ничего не нашлось. Попробуй меньше слов или другие.')));
+    const docs = (state.found.files ?? []).map(path => m.fileAt.get(path)).filter(Boolean);
+    if (docs.length) out.push(el('div.caption', {}, `${L('Files', 'Файлы')} · ${docs.length}`), ...docs.slice(0, 5).map(doc));
+    if (!state.found.hits.length) docs.length || out.push(el('div.empty', {}, L('Nothing found. Fewer words or another form may help.', 'Ничего не нашлось. Попробуй меньше слов или другие.')));
     else out.push(el('div.caption', {}, L(`Found: ${state.found.total}`, `Нашлось: ${state.found.total}`)));
     state.found.hits.forEach((h, i) => out.push(el(`button.hit${i === state.pick ? '.on' : ''}`, { onclick: read(h, `?line=${h.line}`), title: h.path }, el('div.name', {}, dot(h.group), el('span', {}, h.title), h.aside && draw(ICON.archive)), h.heading && h.heading !== h.title && el('div.sub', {}, h.heading), el('p', {}, h.parts.map(([t, on]) => (on ? el('b', {}, t) : t))))));
   } else if (state.tab === 'pages') {
@@ -112,12 +121,17 @@ function list() {
       }
     }
   } else if (state.tab === 'recent') for (const p of recent(m.pages, 80)) out.push(row({ mark: dot(p.group), name: p.title, sub: p.path, side: el('span.when', {}, when(p.changed)), press: read(p), path: p.path }));
-  else {
+  else if (state.tab === 'files') {
+    const docs = documents(m.files);
+    for (const f of docs) out.push(() => doc(f));
+    if (!docs.length) out.push(el('div.empty', {}, L('No documents yet. Give an agent a contract, a certificate or a table and say: “keep it in the knowledge base”.', 'Документов пока нет. Дай агенту договор, справку или таблицу и скажи: «сохрани в базу знаний».')));
+  } else {
     const part = (title, items) => items.length && out.push(el('div.caption', {}, `${title} · ${items.length}`), ...items.slice(0, 300));
     if (m.index) out.push(el('div.empty', {}, L(`${m.index} is out of date: wiki-kit index`, `${m.index} устарело: wiki-kit index`)));
     part(L('Broken links', 'Битые ссылки'), m.broken.map(([i, line, to, heading]) => row({ mark: el('span.dot', { style: 'background:var(--bad)' }), name: to, sub: `${m.pages[i].path}:${line}${heading ? L(' · no such heading', ' · нет такого заголовка') : ''}`, press: read(m.pages[i], `?line=${line}`) })));
     part(L('Not checked for long', 'Давно не проверяли'), m.old.map(([i, days]) => row({ mark: dot(m.pages[i].group), name: m.pages[i].title, sub: L(`${days} days ago`, `${days} дн. назад`), press: read(m.pages[i]) })));
     part(L('Pages without links', 'Страницы без связей'), m.alone.map(i => row({ mark: dot(m.pages[i].group), name: m.pages[i].title, sub: m.pages[i].path, press: read(m.pages[i]) })));
+    part(L('Files without a page', 'Файлы без страницы'), m.loose.map(i => doc(m.files[i])));
     if (!out.length) out.push(el('div.empty', {}, L('All links lead somewhere', 'Все ссылки на месте')));
   }
   // The first screens at once, the rest of a long list between the frames.
@@ -142,7 +156,7 @@ function start() {
 function tabs() {
   const bad = state.m ? state.m.broken.length + (state.m.index ? 1 : 0) : 0;
   $('tabs').hidden = !state.m || Boolean(state.found);
-  $('tabs').replaceChildren(...[['pages', L('Pages', 'Страницы')], ['recent', L('Recent', 'Недавние')], ['check', L('Check', 'Проверка')]].map(([id, name]) => el('button', { role: 'tab', 'aria-selected': state.tab === id, onclick: () => {
+  $('tabs').replaceChildren(...[['pages', L('Pages', 'Страницы')], ['recent', L('Recent', 'Недавние')], ['files', L('Files', 'Файлы')], ['check', L('Check', 'Проверка')]].map(([id, name]) => el('button', { role: 'tab', 'aria-selected': state.tab === id, onclick: () => {
     state.tab = id;
     tabs();
     list();
@@ -196,6 +210,7 @@ async function open(path, { line, slug } = {}) {
   for (const a of text.querySelectorAll('a[href]')) {
     const to = target(a.getAttribute('href'));
     if (to?.page) a.href = goTo(to.page, to.slug ? `?to=${encodeURIComponent(to.slug)}` : '');
+    else if (to?.file && p.files.some(f => f.path === to.file && f.inside)) Object.assign(a, { href: fileAt(p.files.find(f => f.path === to.file).inside), target: '_blank', rel: 'noreferrer' });
     else if (to?.file) {
       a.title = to.file;
       a.onclick = e => {
@@ -218,7 +233,7 @@ async function open(path, { line, slug } = {}) {
         e.currentTarget.setAttribute('aria-pressed', on);
       } }, draw(ICON.wide)),
       el('button.icon', { onclick: () => go(''), title: L('Close', 'Закрыть'), 'aria-label': L('Close', 'Закрыть') }, draw(ICON.x))),
-    el('div.inner', {}, text, el('div.near', {}, near(L('Linked from', 'Ссылаются сюда'), p.in, true), near(L('Links to', 'Ведёт на'), p.out))));
+    el('div.inner', {}, text, el('div.near', {}, near(L('Linked from', 'Ссылаются сюда'), p.in, true), near(L('Links to', 'Ведёт на'), p.out), p.files.some(f => f.inside) && el('div.caption', {}, L('Files', 'Файлы')), p.files.map(f => f.inside && state.m.fileAt.get(f.inside)).filter(Boolean).map(f => doc({ ...f, page: undefined })))));
   $('page').hidden = false;
   $('graph').hidden = wide;
   $('page').scrollTop = fresh ? 0 : top;

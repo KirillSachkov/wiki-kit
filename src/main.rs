@@ -95,6 +95,7 @@ fn run(args: Vec<String>) -> Result<ExitCode> {
         "rules" => { let b = open()?; if let Some(p) = rules(&b) { say(p.display().to_string()) } }
         "search" => find(&open()?, &o, &rest.join(" "))?,
         "links" => links(&open()?, need(l!("a page", "страницу"))?, o.json)?,
+        "files" => files(&open()?, &rest.join(" "), &o)?,
         "check" => return look_over(&open()?, o.json),
         "index" => {
             let b = open()?;
@@ -167,6 +168,22 @@ fn links(b: &Base, word: &str, as_json: bool) -> Result<()> {
     for (j, n) in &into { say(format!("  {}:{n}  {}", b.pages[*j].path, b.pages[*j].title)); }
     say(l!("\nLinks to: {z}", "\nСсылается на: {z}"));
     for (j, _) in &out { say(format!("  {}  {}", b.pages[*j].path, b.pages[*j].title)); }
+    let own: Vec<&base::Doc> = b.docs.iter().filter(|d| d.pages.iter().any(|x| x.0 == i)).collect();
+    if !own.is_empty() { let n = own.len(); say(l!("\nFiles: {n}", "\nФайлы: {n}")); }
+    for d in own { say(format!("  {}", b.root.join(&d.path).display())); }
+    Ok(())
+}
+
+fn size(n: u64) -> String { if n < 1024 { l!("{n} B", "{n} Б") } else if n < 1 << 20 { let k = n.div_ceil(1024); l!("{k} KB", "{k} КБ") } else { let m = format!("{:.1}", n as f64 / 1_048_576.0); l!("{m} MB", "{m} МБ") } }
+/// The documents of the base, with the page that says what is in each.
+fn files(b: &Base, words: &str, o: &Line) -> Result<()> {
+    let all: Vec<&base::Doc> = search::documents(b, words, o.all).into_iter().map(|i| &b.docs[i]).filter(|d| o.folder.as_deref().is_none_or(|f| base::within(&d.path, f))).collect();
+    if o.json { say_json(&json!(all.iter().map(|d| json!({ "path": d.path, "file": b.root.join(&d.path), "size": d.size, "aside": d.aside, "pages": d.pages.iter().map(|(i, line, text)| json!({ "path": b.pages[*i].path, "title": b.pages[*i].title, "line": line, "text": text })).collect::<Vec<_>>() })).collect::<Vec<_>>())); return Ok(()) }
+    for d in &all {
+        say(format!("{}  {}", b.root.join(&d.path).display(), size(d.size)));
+        say(match d.pages.first() { Some((i, line, _)) => format!("    {}:{line}  {}", b.pages[*i].path, b.pages[*i].title), None => l!("    no page tells about it", "    ни одна страница о нём не говорит") });
+    }
+    if all.is_empty() { say(l!("Nothing found", "Ничего не нашлось")); }
     Ok(())
 }
 
@@ -176,13 +193,14 @@ fn look_over(b: &Base, as_json: bool) -> Result<ExitCode> {
     if as_json {
         say_json(&json!({ "pages": b.pages.len(), "links": b.edges().len(), "ok": !c.bad(),
             "broken": c.broken.iter().map(|x| json!({ "page": b.pages[x.page].path, "line": x.line, "link": x.link, "missing": if x.heading { "heading" } else { "file" } })).collect::<Vec<_>>(),
-            "alone": c.alone.iter().map(|i| b.pages[*i].path.as_str()).collect::<Vec<_>>(), "old": c.old.iter().map(|(i, d)| json!({ "page": b.pages[*i].path, "days": d })).collect::<Vec<_>>(), "index_is_old": c.index, "review_days": c.review }));
+            "alone": c.alone.iter().map(|i| b.pages[*i].path.as_str()).collect::<Vec<_>>(), "loose": c.loose.iter().map(|i| b.docs[*i].path.as_str()).collect::<Vec<_>>(), "old": c.old.iter().map(|(i, d)| json!({ "page": b.pages[*i].path, "days": d })).collect::<Vec<_>>(), "index_is_old": c.index, "review_days": c.review }));
         return Ok(code)
     }
     for x in &c.broken { let (p, n, link) = (&b.pages[x.page].path, x.line, &x.link); say(if x.heading { l!("{p}:{n}  no such heading: {link}", "{p}:{n}  нет такого заголовка: {link}") } else { l!("{p}:{n}  leads nowhere: {link}", "{p}:{n}  ведёт в никуда: {link}") }); }
     if let Some(f) = &c.index { say(l!("{f}  is out of date: wiki-kit index", "{f}  устарело: wiki-kit index")); }
     for (i, d) in &c.old { let p = &b.pages[*i].path; say(l!("{p}  was checked {d} days ago", "{p}  проверяли {d} дн. назад")); }
     if !c.alone.is_empty() { let n = c.alone.len(); let names = c.alone.iter().take(8).map(|i| b.pages[*i].path.as_str()).collect::<Vec<_>>().join(", "); let more = if n > 8 { ", …" } else { "" }; say(l!("Pages without links: {n} ({names}{more})", "Страницы без связей: {n} ({names}{more})")); }
+    if !c.loose.is_empty() { let n = c.loose.len(); let names = c.loose.iter().take(8).map(|i| b.docs[*i].path.as_str()).collect::<Vec<_>>().join(", "); let more = if n > 8 { ", …" } else { "" }; say(l!("Files no page tells about: {n} ({names}{more})", "Файлы, о которых не говорит ни одна страница: {n} ({names}{more})")); }
     if let Some(d) = c.review { say(l!("The whole base was gone through {d} days ago: offer the person the monthly check of the skill llm-wiki", "Базу целиком проверяли {d} дн. назад: предложи человеку ежемесячную проверку из скилла llm-wiki")); }
     let (pages, links, bad) = (b.pages.len(), b.edges().len(), c.broken.len());
     say(l!("{pages} pages, {links} links, {bad} broken", "страниц: {pages}, связей: {links}, битых ссылок: {bad}"));
@@ -246,6 +264,7 @@ fn help() -> String {
   wiki-kit where, rules              the folder of the base, the file with its rules
 
   wiki-kit search \"words\"            --all with the archive, --in <folder>, --limit N
+  wiki-kit files [words]             the documents it keeps and the pages about them
   wiki-kit links <page>              who links to it and where it leads
   wiki-kit check                     broken links, old pages, the table of contents
   wiki-kit index                     write the table of contents anew
@@ -263,6 +282,7 @@ fn help() -> String {
   wiki-kit where, rules              папка базы, файл с её правилами
 
   wiki-kit search \"слова\"            --all вместе с архивом, --in <папка>, --limit N
+  wiki-kit files [слова]             документы базы и страницы о них
   wiki-kit links <страница>          кто на неё ссылается и куда ведёт она
   wiki-kit check                     битые ссылки, устаревшие страницы, оглавление
   wiki-kit index                     собрать оглавление заново

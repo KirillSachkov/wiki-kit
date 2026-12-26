@@ -12,6 +12,7 @@ English · [Русский](README.ru.md)
 - **Only what is real.** A dot is a file, a line is a link that stands in its text. A broken link is named with its page and line.
 - **Fast.** One program in Rust, about 15 ms for 900 pages and 50 ms for 10 000. Nothing runs in the background.
 - **Search that knows words.** Forms of words in English and Russian, slips of the finger, exact addresses and paths. What you keep in the archive comes last.
+- **It keeps documents too.** PDF, tables, pictures and any other file lie beside the page that says what is in them: they are found by its words, listed in Files and opened from there.
 - **Agents keep it in order.** The skill `llm-wiki` teaches them to look before they advise, to write down what you decide, one record in one place, and to follow the rules of your base.
 - **Several bases.** One program for all of them.
 
@@ -45,7 +46,7 @@ Then, as you like: `wiki-kit skill` for your agents, `wiki-kit herdr` for the ta
 
 ![The base in the browser](docs/images/web.en.png)
 
-**In Herdr:** `wiki-kit herdr` puts a “Knowledge” tab beside Files and Changes, ⌘⇧K (Alt+Shift+K on Linux and Windows). It holds the pages, what has changed lately, what is broken and the graph: a pressed dot opens its page under the map, or beside it when the panel is wide, and one button spreads the graph over the whole window. A page goes to the chat with one press. `wiki-kit herdr off` takes the tab away.
+**In Herdr:** `wiki-kit herdr` puts a “Knowledge” tab beside Files and Changes, ⌘⇧K (Alt+Shift+K on Linux and Windows). It holds the pages, what has changed lately, the files, what is broken and the graph: a pressed dot opens its page under the map, or beside it when the panel is wide, and one button spreads the graph over the whole window. A page goes to the chat with one press. `wiki-kit herdr off` takes the tab away.
 
 ![The tab in Herdr](docs/images/tab.png)
 
@@ -61,6 +62,7 @@ Then, as you like: `wiki-kit skill` for your agents, `wiki-kit herdr` for the ta
 ```sh
 wiki-kit search "return without a call"      # --all with the archive, --in topics, --json for programs
 wiki-kit links payments                      # who links to the page and where it leads
+wiki-kit files contract                      # the documents of the base and the pages about them
 wiki-kit check                               # broken links, old pages; ends with 1 when something is broken
 wiki-kit index                               # writes the table of contents
 wiki-kit use site                            # another base

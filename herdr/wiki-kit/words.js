@@ -11,4 +11,5 @@ export const count = (n, [one, many], [ru1, ru2, ru5]) => {
 };
 export const pagesText = n => count(n, ['page', 'pages'], ['страница', 'страницы', 'страниц']);
 export const linksText = n => count(n, ['link', 'links'], ['связь', 'связи', 'связей']);
+export const sizeText = ([n, unit]) => `${String(n).replace('.', L('.', ','))} ${{ B: L('B', 'Б'), KB: L('KB', 'КБ'), MB: L('MB', 'МБ') }[unit]}`;
 export const agoText = ([n, unit]) => (unit === 'now' ? L('just now', 'сейчас') : L(`${n} ${{ min: 'min', hour: 'h', day: 'd', month: 'mo' }[unit]} ago`, `${n} ${{ min: 'мин', hour: 'ч', day: 'дн', month: 'мес' }[unit]} назад`));

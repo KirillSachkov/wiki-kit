@@ -1,4 +1,5 @@
 //! One base: a folder of Markdown files, read whole. A page is a file that exists, a link is one that stands in its text.
+//! Any other file in the folder is a document: it is kept, named and opened, never read. What it says stands on the page that links to it.
 use crate::{bases::Known, system::slashes};
 use anyhow::{Context, Result};
 use pulldown_cmark::{Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
@@ -77,6 +78,15 @@ impl Page {
     pub fn text(&self) -> &str { self.text.get_or_init(|| fs::read(&self.file).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()) }
     pub fn part(&self, from: usize, to: usize) -> &str { self.text().get(from..to.max(from)).unwrap_or("") }
 }
+/// A file of the base that is no page.
+#[derive(Debug)]
+pub struct Doc {
+    pub path: String, pub size: u64, pub changed: u64, pub aside: bool,
+    /// Who links to it, each page once: the page, the line, the words of the link.
+    pub pages: Vec<(usize, usize, String)>,
+    /// A page links to the folder it lies in.
+    pub near: bool,
+}
 #[derive(Debug, Clone)]
 pub struct Group { pub name: String, pub color: Option<String> }
 
@@ -85,12 +95,13 @@ pub struct Base {
     pub root: PathBuf,
     pub settings: Settings,
     pub pages: Vec<Page>,
+    pub docs: Vec<Doc>,
     pub groups: Vec<Group>,
     pub stamp: String,
     by_path: FxHashMap<String, usize>,
 }
 
-struct Found { path: String, file: PathBuf, size: u64, changed: u64 }
+struct Found { path: String, file: PathBuf, size: u64, changed: u64, page: bool }
 
 fn key(s: &str) -> String { s.nfc().collect() }
 fn is_page(name: &str) -> bool { name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && ["md", "markdown"].contains(&ext.to_ascii_lowercase().as_str())) }
@@ -100,7 +111,9 @@ pub fn within(path: &str, place: &str) -> bool {
     path == place || path.strip_prefix(place).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Pages of a folder. What is hidden, installed or built is nobody's writing; a linked folder would lead out.
+/// Files that systems and this program leave in a folder.
+const OURS: [&str; 3] = ["wiki.json", "Thumbs.db", "desktop.ini"];
+/// Files of a folder. What is hidden, installed or built is nobody's writing; a linked folder would lead out.
 fn walk(root: &Path) -> Result<Vec<Found>> {
     fn go(dir: &Path, rel: &str) -> std::io::Result<Vec<Found>> {
         let mut all = vec![];
@@ -115,10 +128,10 @@ fn walk(root: &Path) -> Result<Vec<Found>> {
             let Ok(kind) = e.file_type() else { return vec![] };
             // A folder that may not be read takes nothing away from the others.
             if kind.is_dir() { return if ["node_modules", "target", "__pycache__"].contains(&name.as_str()) { vec![] } else { go(&e.path(), &path).unwrap_or_default() } }
-            if !kind.is_file() || !is_page(&name) { return vec![] }
+            if !kind.is_file() || OURS.contains(&name.as_str()) { return vec![] }
             let Ok(m) = e.metadata() else { return vec![] };
             let changed = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
-            vec![Found { path: key(&path), file: e.path(), size: m.len(), changed }]
+            vec![Found { path: key(&path), file: e.path(), size: m.len(), changed, page: is_page(&name) }]
         };
         // Threads pay for themselves in a large folder only.
         Ok(if all.len() < 600 { all.into_iter().flat_map(one).collect() } else { all.into_par_iter().with_min_len(100).flat_map(one).collect() })
@@ -135,7 +148,7 @@ fn stamp_of(root: &Path, files: &[Found]) -> String {
     for extra in ["wiki.json", ".obsidian/graph.json"] { fs::metadata(root.join(extra)).and_then(|m| m.modified()).ok().hash(&mut h); }
     format!("{:016x}", h.finish())
 }
-/// Changes whenever a page does. No page is read for it.
+/// Changes whenever a page or a document does. No page is read for it.
 pub fn stamp(root: &Path) -> Result<String> { Ok(stamp_of(root, &walk(root)?)) }
 
 impl Base {
@@ -147,6 +160,7 @@ impl Base {
         };
         let files = walk(&root)?;
         let stamp = stamp_of(&root, &files);
+        let (files, docs): (Vec<Found>, Vec<Found>) = files.into_iter().partition(|f| f.page);
         let read = pages(&root, &files);
         let mut read: Vec<(Page, Vec<Raw>)> = read.into_iter().map(|(f, p, text)| (Page {
             path: f.path.clone(), title: p.title, lead: p.lead, summary: p.summary, body: p.body, sections: p.sections, links: vec![], group: 0,
@@ -165,7 +179,8 @@ impl Base {
         for ((p, _), l) in read.iter_mut().zip(links) { p.links = l; }
         let mut pages: Vec<Page> = read.into_iter().map(|(p, _)| p).collect();
         let groups = group(&root, &settings, &mut pages);
-        Ok(Base { name: known.name.clone(), root, settings, pages, groups, stamp, by_path })
+        let docs = documents(&root, &settings, docs, &pages);
+        Ok(Base { name: known.name.clone(), root, settings, pages, docs, groups, stamp, by_path })
     }
 
     pub fn title(&self) -> &str { self.settings.title.as_deref().unwrap_or(&self.name) }
@@ -184,6 +199,24 @@ impl Base {
         out.dedup();
         out
     }
+}
+/// The documents with the pages that link to them.
+fn documents(root: &Path, settings: &Settings, files: Vec<Found>, pages: &[Page]) -> Vec<Doc> {
+    let mut docs: Vec<Doc> = files.into_iter().map(|f| Doc { aside: settings.aside.iter().any(|a| within(&f.path, a)), path: f.path, size: f.size, changed: f.changed / 1_000_000, pages: vec![], near: false }).collect();
+    if docs.is_empty() { return docs }
+    let top = format!("{}/", slashes(&fs::canonicalize(root).unwrap_or_else(|_| root.to_owned())));
+    let at: FxHashMap<String, usize> = docs.iter().enumerate().map(|(i, d)| (d.path.clone(), i)).collect();
+    for (i, p) in pages.iter().enumerate() {
+        for l in &p.links {
+            let To::File(f) = &l.to else { continue };
+            let Some(rel) = f.strip_prefix(&top).map(key) else { continue };
+            match at.get(&rel) {
+                Some(d) => if docs[*d].pages.iter().all(|x| x.0 != i) { docs[*d].pages.push((i, l.line, l.text.clone())); },
+                None => for d in docs.iter_mut().filter(|d| within(&d.path, &rel)) { d.near = true; },
+            }
+        }
+    }
+    docs
 }
 pub fn stem(path: &str) -> &str { let name = path.rsplit('/').next().unwrap_or(path); name.rsplit_once('.').map_or(name, |(s, _)| s) }
 

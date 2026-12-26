@@ -24,7 +24,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg) }
 .field input::-webkit-search-cancel-button { display: none }
 kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px }
-#tabs { display: flex; gap: 16px; padding: 0 18px; border-bottom: 1px solid var(--line) }
+#tabs { display: flex; gap: 13px; padding: 0 16px; overflow-x: auto; flex: none; border-bottom: 1px solid var(--line) }
 #tabs button { padding: 7px 0; color: var(--muted); border-bottom: 2px solid transparent }
 #tabs button[aria-selected=true] { color: var(--fg); border-color: var(--fg); font-weight: 500 }
 #tabs b { color: var(--bad); font-weight: 500; margin-left: 5px; font-size: 12px }
@@ -36,6 +36,7 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .row > div { min-width: 0; flex: 1 }
 .row .name, .row .sub, .hit .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .row .sub, .hit .sub { font-size: 12px; color: var(--muted) }
+.doc { display: flex; align-items: center; gap: 2px } .doc .row { flex: 1; min-width: 0; color: inherit; text-decoration: none } .doc .icon svg { width: 14px; height: 14px }
 .row .n, .row .when { color: var(--dim); font-size: 12px; flex: none }
 .row svg { width: 13px; height: 13px; color: var(--dim) }
 .aside { color: var(--muted) }

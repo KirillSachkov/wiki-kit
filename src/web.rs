@@ -114,9 +114,15 @@ impl Site {
             }
             (Method::Get, "/file") => {
                 let base = Bases::read().and_then(|b| b.find(param("base").as_deref())).ok();
-                match base.and_then(|b| ask::picture(&b, &param("path")?)) {
-                    // A drawing may hold a program.
-                    Some((b, kind)) => { let _ = r.respond(Response::from_data(b).with_header(header("Content-Type", kind)).with_header(header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")).with_header(header("X-Content-Type-Options", "nosniff"))); }
+                let path = param("path").unwrap_or_default();
+                match base.and_then(|b| ask::file(&b, &path)) {
+                    Some((b, kind, shown)) => {
+                        let name = percent_encoding::utf8_percent_encode(path.rsplit(['/', '\\']).next().unwrap_or(""), percent_encoding::NON_ALPHANUMERIC).to_string();
+                        let a = Response::from_data(b).with_header(header("Content-Type", kind)).with_header(header("X-Content-Type-Options", "nosniff")).with_header(header("Cache-Control", "no-store"))
+                            .with_header(header("Content-Disposition", &format!("{}; filename*=UTF-8''{name}", if shown { "inline" } else { "attachment" })));
+                        // A drawing may hold a program. The viewer of PDF is a program of the browser, and a sandbox would keep it out.
+                        let _ = r.respond(if kind == "application/pdf" { a } else { a.with_header(header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")) });
+                    }
                     None => { let _ = r.respond(text(404, "")); }
                 }
             }

@@ -38,7 +38,8 @@ export function model(look) {
   // How many pages and links the graph has.
   let linked = 0;
   for (let n = 0; n < look.edges.length; n += 2) if (!pages[look.edges[n]].aside && !pages[look.edges[n + 1]].aside) linked++;
-  return { ...look, pages, drawn: { pages: pages.filter(p => !p.aside).length, links: linked }, tint: pages.map(p => (p.aside ? -1 - p.group : p.group)).join(), near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
+  const files = (look.files ?? []).map(([path, size, changed, page, aside], i) => ({ i, path, size, changed, page: pages[page] ?? null, aside: Boolean(aside), name: path.slice(path.lastIndexOf('/') + 1) }));
+  return { ...look, pages, files, fileAt: new Map(files.map(f => [f.path, f])), drawn: { pages: pages.filter(p => !p.aside).length, links: linked }, tint: pages.map(p => (p.aside ? -1 - p.group : p.group)).join(), near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
 }
 
 // Folders with their pages: { path, name, count, dirs, pages }.
@@ -78,6 +79,11 @@ export function rows(top, open) {
   go(top, 0);
   return out;
 }
+// The documents a person looks for: the newest first, what is kept aside is left out.
+export const documents = files => files.filter(f => !f.aside).sort((a, b) => b.changed - a.changed);
+// [number, "B" | "KB" | "MB"], and what kind of a file it is by its name.
+export const sizeOf = n => (n < 1024 ? [n, 'B'] : n < 1 << 20 ? [Math.ceil(n / 1024), 'KB'] : [Math.round((n / (1 << 20)) * 10) / 10, 'MB']);
+export const kindOf = name => (/\.([^.]+)$/.exec(name)?.[1] ?? '').slice(0, 5).toUpperCase();
 export const above = path => path.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'));
 export const recent = (pages, n = 40) => [...pages].sort((a, b) => b.changed - a.changed).slice(0, n);
 

@@ -110,6 +110,21 @@ fn passages(text: &str) -> Vec<(usize, usize)> {
     out
 }
 
+/// Documents whose name, folder or page has every word, the newest first. No words: all of them.
+pub fn documents(base: &Base, q: &str, aside: bool) -> Vec<usize> {
+    let words = Words::new();
+    let terms = terms(q.trim().trim_end_matches('?'), &words);
+    let mut out: Vec<usize> = base.docs.iter().enumerate().filter(|(_, d)| aside || !d.aside).filter(|(_, d)| {
+        let mut has = vec![false; terms.len()];
+        let mut look = |text: &str| tokens(text, |w, _, _| for (t, has) in terms.iter().zip(&mut has) { *has |= t.is(w, &words); });
+        look(&d.path);
+        for (i, _, text) in &d.pages { look(text); look(&base.pages[*i].title); }
+        has.into_iter().all(|x| x)
+    }).map(|(i, _)| i).collect();
+    out.sort_by_key(|i| std::cmp::Reverse(base.docs[*i].changed));
+    out
+}
+
 pub fn search(base: &Base, ask: &Ask) -> Hits {
     let q = ask.words.trim().trim_end_matches('?');
     let words = Words::new();

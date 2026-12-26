@@ -20,6 +20,7 @@ The person's instructions name it (`AGENTS.md`, `CLAUDE.md`, global ones too). W
 | `wiki-kit rules` | `BASE/RULES.md` |
 | `wiki-kit search` | Read `index.md` first and choose pages by their lines. Then `rg -il "stem\|synonym" BASE`, with the stem of a word instead of its form, in each language the person writes |
 | `wiki-kit links PAGE` | `rg -l "PAGE" BASE`, by the name of the file |
+| `wiki-kit files` | `find BASE -type f ! -name '*.md' -not -path '*/.*'`; the page about a file: `rg -l "NAME" BASE` |
 | `wiki-kit index` | Correct the line of the page in `index.md` by hand |
 | `wiki-kit check` | Open each link you wrote or whose page you moved |
 | `wiki-kit open` | Any editor of Markdown; Obsidian opens the folder as a vault and draws the graph |

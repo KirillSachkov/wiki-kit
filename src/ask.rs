@@ -63,7 +63,9 @@ fn look(b: &Base, bases: Vec<Value>, stamp: String) -> Result<Value> {
         "groups": b.groups.iter().zip(many).map(|(g, n)| json!({ "name": g.name, "color": g.color, "count": n })).collect::<Vec<_>>(),
         "edges": edges.iter().flat_map(|e| [e.0, e.1]).collect::<Vec<_>>(),
         "broken": c.broken.iter().map(|x| json!([x.page, x.line, x.link, u8::from(x.heading)])).collect::<Vec<_>>(),
-        "alone": c.alone,
+        "alone": c.alone, "loose": c.loose,
+        // A row a document: path, size, when it changed in ms, the page that tells about it or -1, 1 for what is kept aside.
+        "files": b.docs.iter().map(|d| json!([d.path, d.size, d.changed, d.pages.first().map_or(-1, |x| x.0 as i64), u8::from(d.aside)])).collect::<Vec<_>>(),
         "old": c.old, "index": c.index, "review": c.review,
     }))
 }
@@ -78,7 +80,7 @@ fn page(b: &Base, i: usize, html: bool) -> Value {
         let l = q.links.iter().find(|l| matches!(l.to, To::Page(x) | To::NoHeading(x) if x == i))?;
         Some(row(j, l.line, short(&base::plain(q.text().lines().nth(l.line - 1).unwrap_or("")))))
     }).collect();
-    let files: Vec<Value> = { let mut seen = std::collections::HashSet::new(); p.links.iter().filter_map(|l| match &l.to { To::File(f) if Path::new(f).is_absolute() && seen.insert(f) => Some(json!({ "path": f, "short": system::short(Path::new(f)), "words": l.text })), _ => None }).collect() };
+    let files: Vec<Value> = { let mut seen = std::collections::HashSet::new(); p.links.iter().filter_map(|l| match &l.to { To::File(f) if Path::new(f).is_absolute() && seen.insert(f) => Some(json!({ "path": f, "short": system::short(Path::new(f)), "words": l.text, "inside": inside(&b.root, f) })), _ => None }).collect() };
     let broken: Vec<Value> = p.links.iter().filter(|l| matches!(l.to, To::Nothing | To::NoHeading(_))).map(|l| json!([l.line, l.raw, u8::from(matches!(l.to, To::NoHeading(_)))])).collect();
     let mut v = json!({
         "path": p.path, "file": b.root.join(&p.path), "title": p.title, "group": p.group, "aside": p.aside, "changed": p.changed, "body": p.part(0, p.body).matches('\n').count(),
@@ -87,6 +89,8 @@ fn page(b: &Base, i: usize, html: bool) -> Value {
     if html { v["html"] = draw(b, i).into(); } else { v["parts"] = leading(b, i).into(); }
     v
 }
+/// Its path in the base, when it lies there.
+fn inside(root: &Path, f: &str) -> Option<String> { f.strip_prefix(&format!("{}/", system::slashes(&fs::canonicalize(root).ok()?))).map(str::to_owned) }
 fn short(s: &str) -> String { if s.chars().count() > 220 { format!("{}…", s.chars().take(220).collect::<String>()) } else { s.to_owned() } }
 
 /// The address the windows understand: `page:a/b.md#heading`, `file:/…`; what is broken leads nowhere.
@@ -183,12 +187,19 @@ fn safe(to: String) -> String {
 
 fn found(b: &Base, words: &str, limit: usize, aside: bool) -> Value {
     let r = search::search(b, &search::Ask { words, limit, aside, folder: None });
-    json!({ "words": words, "total": r.total, "hits": r.hits.iter().map(|h| { let p = &b.pages[h.page]; json!({ "path": p.path, "title": p.title, "group": p.group, "aside": p.aside, "heading": h.heading, "line": h.line, "parts": h.parts }) }).collect::<Vec<_>>() })
+    json!({ "words": words, "files": search::documents(b, words, aside).into_iter().take(20).map(|i| b.docs[i].path.as_str()).collect::<Vec<_>>(), "total": r.total, "hits": r.hits.iter().map(|h| { let p = &b.pages[h.page]; json!({ "path": p.path, "title": p.title, "group": p.group, "aside": p.aside, "heading": h.heading, "line": h.line, "parts": h.parts }) }).collect::<Vec<_>>() })
 }
 
-/// A picture of the base for the browser: only a picture, only from this folder.
-pub fn picture(known: &Known, path: &str) -> Option<(Vec<u8>, &'static str)> {
-    let kind = match path.rsplit('.').next()?.to_ascii_lowercase().as_str() { "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "avif" => "image/avif", "svg" => "image/svg+xml", _ => return None };
-    let file = fs::canonicalize(path).ok()?;
-    file.starts_with(fs::canonicalize(&known.path).ok()?).then(|| fs::read(file).ok())?.map(|b| (b, kind))
+/// A file of the base for the browser: the bytes, what they are, and whether the browser shows them itself. Only from this folder, and nothing hidden in it.
+pub fn file(known: &Known, path: &str) -> Option<(Vec<u8>, &'static str, bool)> {
+    let root = fs::canonicalize(&known.path).ok()?;
+    let file = fs::canonicalize(root.join(path)).ok()?;
+    let inside = file.strip_prefix(&root).ok()?;
+    if !file.is_file() || inside.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) { return None }
+    let (kind, shown) = match file.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase().as_str() {
+        "png" => ("image/png", true), "jpg" | "jpeg" => ("image/jpeg", true), "gif" => ("image/gif", true), "webp" => ("image/webp", true), "avif" => ("image/avif", true), "svg" => ("image/svg+xml", true),
+        "pdf" => ("application/pdf", true), "txt" | "csv" | "tsv" | "json" | "log" | "yaml" | "yml" | "xml" => ("text/plain; charset=utf-8", true),
+        _ => ("application/octet-stream", false),
+    };
+    Some((fs::read(file).ok()?, kind, shown))
 }
