@@ -1,7 +1,7 @@
 // What the tab and the page in the browser share: node --test tests/*.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { above, ago, bounds, Camera, colorOf, hit, lineAt, model, names, points, recent, rows, target, tree, visible } from '../herdr/wiki-kit/model.js';
+import { above, ago, bounds, Camera, colorOf, hit, lineAt, model, names, newest, points, recent, rows, target, tree, visible } from '../herdr/wiki-kit/model.js';
 
 const look = { groups: [{ name: '' }, { name: 'topics' }, { name: 'raw', color: '#123456' }], pages: [['index.md', 'Shop', 0, 2, 0, 3], ['topics/pay.md', 'Payments', 1, 1, 0, 9], ['topics/old/x.md', 'X', 1, 1, 1, 1], ['raw/t.md', 'T', 2, 0, 1, 5]], edges: [0, 1, 1, 0, 0, 2] };
 const graph = { at: [0, 0, 100, 0, 0, 100, 300, 300], size: [10, 6, 5, 4] };
@@ -54,6 +54,27 @@ test('colours: of the person first, then by turns', () => {
   assert.equal(colorOf(look, 2, true, '#777'), '#123456');
   assert.equal(colorOf(look, 0, true, '#777'), '#777');
   assert.notEqual(colorOf(look, 1, true, '#777'), colorOf(look, 1, false, '#777'));
+});
+test('the newest question is answered, those between are passed over', async () => {
+  const [asked, free] = [[], []];
+  const ask = newest(async v => {
+    asked.push(v);
+    await new Promise(done => free.push(done));
+    if (v === 'c') throw new Error('no answer');
+  });
+  const all = [ask('a'), ask('ab'), ask('abc')];
+  assert.deepEqual(asked, ['a']);
+  free[0]();
+  await all[1];
+  await new Promise(setImmediate);
+  assert.deepEqual(asked, ['a', 'abc']);
+  free[1]();
+  await all[0];
+  const bad = ask('c');
+  free[2]();
+  await assert.rejects(bad);
+  ask('d');
+  assert.deepEqual(asked, ['a', 'abc', 'c', 'd']);
 });
 test('addresses in a page', () => {
   assert.deepEqual(target('page:a%20b.md#one'), { page: 'a b.md', slug: 'one' });

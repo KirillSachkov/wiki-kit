@@ -1,6 +1,6 @@
 [package]
 name = "wiki-kit"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -12,9 +12,11 @@ publish = false
 anyhow = "1"
 getrandom = "0.3"
 percent-encoding = "2"
+postcard = { version = "1.2.0", default-features = false, features = ["use-std"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 rayon = "1"
 rust-stemmers = "1"
+rustc-hash = "2.1.5"
 serde = { version = "1", features = ["derive"] }
 # The order stays: people edit these files, and the layout and keys of Herdr too.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -25,6 +27,6 @@ unicode-normalization = "0.1"
 tempfile = "3"
 
 [profile.release]
-lto = "thin"
-codegen-units = 4
+lto = "fat"
+codegen-units = 1
 strip = true

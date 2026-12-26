@@ -11,7 +11,7 @@ pub fn config_dir() -> PathBuf {
         var("XDG_CONFIG_HOME").unwrap_or_else(|| home().join(".config")).join("wiki-kit")
     })
 }
-/// Places of the graph and the running page: may be deleted at any time.
+/// Places of the graph, pages that were read and the running page: may be deleted at any time.
 pub fn cache_dir() -> PathBuf {
     var("WIKI_KIT_CACHE_DIR").unwrap_or_else(|| {
         if cfg!(windows) && let Some(d) = var("LOCALAPPDATA") { return d.join("wiki-kit") }
@@ -20,14 +20,20 @@ pub fn cache_dir() -> PathBuf {
 }
 
 /// A file is replaced whole or not at all. A link stays a link: what it leads to is written.
-pub fn write(path: &Path, body: &[u8]) -> Result<()> {
+pub fn write(path: &Path, body: &[u8]) -> Result<()> { put(path, body, false) }
+/// The same for the cache: it holds what the pages say, so nobody else on this computer may read it.
+pub fn write_own(path: &Path, body: &[u8]) -> Result<()> { put(path, body, true) }
+fn put(path: &Path, body: &[u8], own: bool) -> Result<()> {
     let path = &fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let dir = path.parent().context("no folder")?;
     fs::create_dir_all(dir)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let new = dir.join(format!(".{name}.{}.new", std::process::id()));
-    fs::write(&new, body).with_context(|| new.display().to_string())?;
-    if let Ok(old) = fs::metadata(path) { let _ = fs::set_permissions(&new, old.permissions()); }
+    let mut o = fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)] if own { std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600); }
+    o.open(&new).and_then(|mut f| std::io::Write::write_all(&mut f, body)).inspect_err(|_| { let _ = fs::remove_file(&new); }).with_context(|| new.display().to_string())?;
+    if !own && let Ok(old) = fs::metadata(path) { let _ = fs::set_permissions(&new, old.permissions()); }
     fs::rename(&new, path).inspect_err(|_| { let _ = fs::remove_file(&new); }).with_context(|| path.display().to_string())
 }
 

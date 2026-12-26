@@ -40,9 +40,18 @@ export class Reader {
   load(fresh) {
     const { at } = this;
     this.stamp = store.stamp;
-    this.cx.spawn(async cx => {
+    this.slow = false;
+    if (!this.page) this.cx.timer.after(250, () => {
+      if (this.page || this.at !== at) return;
+      this.slow = true;
+      this.cx.notify();
+    });
+    this.cx.spawn(async () => {
       try {
-        const page = await ask('page', { path: at.path, base: store.m.base.name });
+        const kept = store.pages;
+        const page = kept.get(at.path) ?? await ask('page', { path: at.path, base: store.m.base.name });
+        if (kept.size > 50) kept.clear();
+        if (this.stamp === store.stamp) kept.set(at.path, page);
         if (this.at !== at) return;
         this.page = page;
         if (fresh) {
@@ -54,7 +63,8 @@ export class Reader {
         if (this.at !== at) return;
         this.error = e.message;
       }
-      cx.notify();
+      // Not the task's own: it may have begun in the view of the map.
+      this.cx.notify();
     });
   }
   // The heading or the line that was asked for comes into view. The head of the page is the first thing in the list.
@@ -102,7 +112,8 @@ export class Reader {
       .children(close ? [iconButton(t, 'wk-close', 'x', L('Close the page', 'Закрыть страницу'), () => this.close())] : []);
     let body;
     if (this.error) body = [empty(t, this.error)];
-    else if (!p) body = [h_flex().p(20).child(spinner(16))];
+    // A page comes in a moment; a sign of waiting would only flash.
+    else if (!p) body = this.slow ? [h_flex().p(20).child(spinner(16))] : [];
     else {
       const shown = p.parts.slice(0, this.limit);
       const { line } = this.at;

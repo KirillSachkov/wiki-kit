@@ -177,6 +177,46 @@ fn a_window_gets_the_base_its_graph_and_a_page() {
 }
 
 #[test]
+fn what_is_remembered_is_never_older_than_the_files() {
+    let h = Home::shop(&[("a.md", "# First\n\nabout delivery [b](b.md)\n"), ("b.md", "# Second\n\nabout payment\n")]);
+    let kept = |start: &str| fs::read_dir(h.at("cache")).unwrap().map(|e| e.unwrap().path()).find(|p| p.file_name().unwrap().to_str().unwrap().starts_with(start)).unwrap();
+    // Enough pages for the texts to be kept too, once they are read a second time.
+    for i in 0..20 { h.write(&format!("shop/more/{i}.md"), &format!("# More {i}\n\nabout warehouses\n")); }
+    for _ in 0..2 { assert_eq!(h.found(&["delivery"]), ["a.md"]); }
+    let titles = || h.ask(json!({ "ask": "look" }))["pages"].as_array().unwrap().iter().take(2).map(|p| p[1].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert_eq!(titles(), ["First", "Second"]);
+    #[cfg(unix)] for f in ["pages-", "texts-"] { use std::os::unix::fs::PermissionsExt; assert_eq!(fs::metadata(kept(f)).unwrap().permissions().mode() & 0o777, 0o600, "{f}"); }
+
+    h.write("shop/a.md", "# Changed\n\nabout discounts\n");
+    assert_eq!(titles(), ["Changed", "Second"]);
+    assert_eq!((h.found(&["discounts"]), h.found(&["delivery"])), (vec!["a.md".to_owned()], vec![]));
+    fs::remove_file(h.at("shop/a.md")).unwrap();
+    assert_eq!((titles()[0].as_str(), h.found(&["discounts"]).len(), h.found(&["payment"]).len()), ("Second", 0, 1));
+
+    // A spoiled cache is read as none.
+    for f in ["pages-", "texts-"] { for spoiled in [&b""[..], b"\xff\xff\xff\x7fnonsense", b"\x04\0\0\0ab"] {
+        fs::write(kept(f), spoiled).unwrap();
+        assert_eq!((h.found(&["payment"]), titles()[0].as_str()), (vec!["b.md".to_owned()], "Second"));
+    } }
+    h.ok(&["uninstall"]);
+    assert!(!h.at("cache").exists() && h.at("shop/b.md").exists());
+}
+
+#[test]
+fn a_picture_of_the_graph_stands_until_pages_or_links_change() {
+    let h = Home::shop(&[("a.md", "# A\n\n[b](b.md)\n"), ("b.md", "# B\n")]);
+    let shape = || { let v = h.ask(json!({ "ask": "look" })); (v["shape"].clone(), v["stamp"].clone()) };
+    let first = shape();
+    assert_eq!(h.ask(json!({ "ask": "graph" }))["shape"], first.0);
+    h.write("shop/a.md", "# Another name\n\nmore words, [the same link](b.md)\n");
+    let second = shape();
+    assert!(second.0 == first.0 && second.1 != first.1);
+    h.write("shop/b.md", "# B\n\n[c](c.md)\n");
+    h.write("shop/c.md", "# C\n");
+    assert_ne!(shape().0, first.0);
+}
+
+#[test]
 fn the_tab_comes_to_herdr_and_goes_without_a_trace() {
     let h = Home::shop(&[("a.md", "# A\n")]);
     assert!(h.fails(&["herdr"]).contains("herdr-kit"));

@@ -38,7 +38,7 @@ pub fn answer(memory: &Memory, q: &Value) -> Result<Value> {
     let b = memory.base(&known)?;
     Ok(match what {
         "look" => look(&b, list(Some(&known.name)), key(&bases, &known, &b.stamp))?,
-        "graph" => { let g = graph::graph(&b); json!({ "stamp": b.stamp, "at": g.at.iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>(), "size": g.size.iter().map(|s| (s * 10.0).round() / 10.0).collect::<Vec<_>>() }) }
+        "graph" => { let g = graph::graph(&b); json!({ "shape": g.shape, "at": g.at.iter().flat_map(|p| [p.0, p.1]).collect::<Vec<_>>(), "size": g.size.iter().map(|s| (s * 10.0).round() / 10.0).collect::<Vec<_>>() }) }
         "page" => page(&b, b.page(word(q, "path").context("path")?)?, q["html"] == true),
         "search" => found(&b, word(q, "words").unwrap_or(""), q["limit"].as_u64().unwrap_or(40) as usize),
         _ => bail!("ask: {what}"),
@@ -55,7 +55,7 @@ fn look(b: &Base, bases: Vec<Value>, stamp: String) -> Result<Value> {
     let mut many = vec![0; b.groups.len()];
     for p in &b.pages { many[p.group] += 1; }
     Ok(json!({
-        "version": env!("CARGO_PKG_VERSION"), "stamp": stamp, "bases": bases,
+        "version": env!("CARGO_PKG_VERSION"), "stamp": stamp, "shape": graph::shape(b, &edges), "bases": bases,
         "base": { "name": b.name, "title": b.title(), "path": b.root, "short": system::short(&b.root) },
         // A row a page: path, title, group, links, 1 for what is kept aside, when it changed in ms.
         "pages": b.pages.iter().enumerate().map(|(i, p)| json!([p.path, p.title, p.group, links[i], u8::from(p.aside), p.changed])).collect::<Vec<_>>(),
@@ -75,12 +75,12 @@ fn page(b: &Base, i: usize, html: bool) -> Value {
     for l in &p.links { if let To::Page(j) | To::NoHeading(j) = l.to && j != i && out.iter().all(|(x, _)| *x != j) { out.push((j, row(j, l.line, String::new()))); } }
     let into: Vec<Value> = b.pages.iter().enumerate().filter(|(j, _)| *j != i).filter_map(|(j, q)| {
         let l = q.links.iter().find(|l| matches!(l.to, To::Page(x) | To::NoHeading(x) if x == i))?;
-        Some(row(j, l.line, short(&base::plain(q.text.lines().nth(l.line - 1).unwrap_or("")))))
+        Some(row(j, l.line, short(&base::plain(q.text().lines().nth(l.line - 1).unwrap_or("")))))
     }).collect();
     let files: Vec<Value> = { let mut seen = std::collections::HashSet::new(); p.links.iter().filter_map(|l| match &l.to { To::File(f) if Path::new(f).is_absolute() && seen.insert(f) => Some(json!({ "path": f, "short": system::short(Path::new(f)), "words": l.text })), _ => None }).collect() };
     let broken: Vec<Value> = p.links.iter().filter(|l| matches!(l.to, To::Nothing | To::NoHeading(_))).map(|l| json!([l.line, l.raw, u8::from(matches!(l.to, To::NoHeading(_)))])).collect();
     let mut v = json!({
-        "path": p.path, "file": b.root.join(&p.path), "title": p.title, "group": p.group, "aside": p.aside, "changed": p.changed, "body": p.text[..p.body].matches('\n').count(),
+        "path": p.path, "file": b.root.join(&p.path), "title": p.title, "group": p.group, "aside": p.aside, "changed": p.changed, "body": p.part(0, p.body).matches('\n').count(),
         "out": out.into_iter().map(|o| o.1).collect::<Vec<_>>(), "in": into, "files": files, "broken": broken,
     });
     if html { v["html"] = draw(b, i).into(); } else { v["parts"] = leading(b, i).into(); }
@@ -106,7 +106,7 @@ fn path_of(p: &str) -> String { p.replace('%', "%25").replace(' ', "%20").replac
 /// The text for a window that draws Markdown itself, by headings, with links as `lead` writes them. Lines stay in their places, so a line is found by its number.
 fn leading(b: &Base, i: usize) -> Vec<Value> {
     let p = &b.pages[i];
-    let text = &p.text;
+    let text = p.text();
     let mut cuts: Vec<(usize, usize, String)> = vec![];
     let mut open: Vec<(std::ops::Range<usize>, String, bool)> = vec![];
     for (e, at) in Parser::new_ext(text, base::options()).into_offset_iter() {
@@ -153,7 +153,7 @@ fn draw(b: &Base, i: usize) -> String {
     let p = &b.pages[i];
     let mut meta = false;
     let mut heads = p.sections.iter().skip(1);
-    let events = Parser::new_ext(&p.text, base::options()).filter_map(|e| Some(match e {
+    let events = Parser::new_ext(p.text(), base::options()).filter_map(|e| Some(match e {
         Event::Start(Tag::MetadataBlock(_)) => { meta = true; return None }
         Event::End(TagEnd::MetadataBlock(_)) => { meta = false; return None }
         _ if meta => return None,
@@ -171,7 +171,7 @@ fn draw(b: &Base, i: usize) -> String {
         }
         e => e,
     }));
-    let mut out = String::with_capacity(p.text.len() * 3 / 2);
+    let mut out = String::with_capacity(p.text().len() * 3 / 2);
     pulldown_cmark::html::push_html(&mut out, events);
     out
 }

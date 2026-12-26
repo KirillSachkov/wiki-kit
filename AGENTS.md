@@ -9,6 +9,7 @@ This repository is public. Code, tests, pictures and commits use invented names:
 | Task | Read |
 | --- | --- |
 | What a page, a link, a colour is; `wiki.json` | `src/base.rs`, `tests/cli.rs` |
+| What is remembered between runs | `src/base.rs`, `pages` and `Base::texts`: files of the cache, by the size and time of each page |
 | Search | `src/search.rs`: passages, word forms, slips, exact addresses |
 | Where the dots of the graph stand | `src/graph.rs`, kept in the cache |
 | A question of a window | `src/ask.rs`: one JSON question, one answer, the same for Herdr and the browser |
@@ -24,7 +25,8 @@ This repository is public. Code, tests, pictures and commits use invented names:
 - The program writes into a base only the table of contents, and only when asked; `new` fills an empty folder.
 - Rules of one person live in the `RULES.md` of their base, so the skill stays the same for everybody.
 - `herdr/wiki-kit/model.js` is run by the tab and by the page in the browser: logic without drawing goes there, with a test.
-- Herdr stops a drawing that takes long. Paths of the graph are built a piece at a time in `map.js`; `draw` only places them.
+- Herdr stops a drawing that takes long, and handing it the paths of a graph takes tens of milliseconds. They are built a piece at a time in `map.js`, and each lies in a view of its own that is drawn once; moving the graph draws only `Map_.view`. A press heard by such a view redraws that view alone, so the window is told with the `cx` of its own task.
+- Speed is a feature: a question on 900 pages stays under 25 ms, a frame of the moved graph under a millisecond of script. The bench counts frames in `/tmp/frames.jsonl` of the container.
 - Every text a person sees stands in both languages side by side: `l!("…", "…")` in Rust, `L('…', '…')` in JavaScript. Documents are pairs, `X.md` and `X.ru.md`.
 
 ## Work

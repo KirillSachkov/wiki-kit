@@ -3,8 +3,9 @@ use crate::{bases::Known, system::slashes};
 use anyhow::{Context, Result};
 use pulldown_cmark::{Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 use rayon::prelude::*;
-use serde::Deserialize;
-use std::{collections::{BTreeMap, HashMap, HashSet}, fs, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use rustc_hash::{FxHashMap, FxHashSet};
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, HashMap}, fs, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, sync::OnceLock, time::UNIX_EPOCH};
 use unicode_normalization::UnicodeNormalization;
 
 /// `wiki.json` in the folder of the base. Every line of it may be left out.
@@ -49,7 +50,7 @@ pub enum To {
 }
 #[derive(Debug, Clone)]
 pub struct Link { pub to: To, pub raw: String, pub text: String, pub line: usize }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Section { pub heading: String, pub slug: String, pub line: usize, pub start: usize, pub end: usize }
 #[derive(Debug)]
 pub struct Page {
@@ -59,7 +60,10 @@ pub struct Page {
     /// The first paragraph, without marks.
     pub lead: String,
     pub summary: Option<String>,
-    pub text: String,
+    text: OnceLock<String>,
+    file: PathBuf,
+    /// The size and the time the file had when it was listed.
+    was: (u64, u64),
     /// Where the text begins after the properties.
     pub body: usize,
     pub sections: Vec<Section>,
@@ -67,6 +71,11 @@ pub struct Page {
     pub aside: bool,
     pub group: usize,
     pub changed: u64,
+}
+impl Page {
+    /// Read when somebody needs it. The file may have changed since its sections were counted, so parts of it are taken by `part`.
+    pub fn text(&self) -> &str { self.text.get_or_init(|| fs::read(&self.file).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()) }
+    pub fn part(&self, from: usize, to: usize) -> &str { self.text().get(from..to.max(from)).unwrap_or("") }
 }
 #[derive(Debug, Clone)]
 pub struct Group { pub name: String, pub color: Option<String> }
@@ -78,7 +87,7 @@ pub struct Base {
     pub pages: Vec<Page>,
     pub groups: Vec<Group>,
     pub stamp: String,
-    by_path: HashMap<String, usize>,
+    by_path: FxHashMap<String, usize>,
 }
 
 struct Found { path: String, file: PathBuf, size: u64, changed: u64 }
@@ -93,26 +102,29 @@ pub fn within(path: &str, place: &str) -> bool {
 
 /// Pages of a folder. What is hidden, installed or built is nobody's writing; a linked folder would lead out.
 fn walk(root: &Path) -> Result<Vec<Found>> {
-    fn go(dir: &Path, rel: &str, out: &mut Vec<Found>) -> std::io::Result<()> {
+    fn go(dir: &Path, rel: &str) -> std::io::Result<Vec<Found>> {
+        let mut all = vec![];
         for e in fs::read_dir(dir)? {
             let e = e?;
             let name = e.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') { continue }
-            let kind = e.file_type()?;
             let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
-            if kind.is_dir() {
-                // A folder that may not be read takes nothing away from the others.
-                if !["node_modules", "target", "__pycache__"].contains(&name.as_str()) { let _ = go(&e.path(), &path, out); }
-            } else if kind.is_file() && is_page(&name) && let Ok(m) = e.metadata() {
-                let changed = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
-                out.push(Found { path: key(&path), file: e.path(), size: m.len(), changed });
-            }
+            all.push((e, name, path));
         }
-        Ok(())
+        let one = |(e, name, path): (fs::DirEntry, String, String)| {
+            let Ok(kind) = e.file_type() else { return vec![] };
+            // A folder that may not be read takes nothing away from the others.
+            if kind.is_dir() { return if ["node_modules", "target", "__pycache__"].contains(&name.as_str()) { vec![] } else { go(&e.path(), &path).unwrap_or_default() } }
+            if !kind.is_file() || !is_page(&name) { return vec![] }
+            let Ok(m) = e.metadata() else { return vec![] };
+            let changed = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
+            vec![Found { path: key(&path), file: e.path(), size: m.len(), changed }]
+        };
+        // Threads pay for themselves in a large folder only.
+        Ok(if all.len() < 600 { all.into_iter().flat_map(one).collect() } else { all.into_par_iter().with_min_len(100).flat_map(one).collect() })
     }
-    let mut out = vec![];
-    go(root, "", &mut out).with_context(|| root.display().to_string())?;
-    out.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut out = go(root, "").with_context(|| root.display().to_string())?;
+    out.par_sort_unstable_by(|a, b| a.path.cmp(&b.path));
     Ok(out)
 }
 fn stamp_of(root: &Path, files: &[Found]) -> String {
@@ -135,23 +147,19 @@ impl Base {
         };
         let files = walk(&root)?;
         let stamp = stamp_of(&root, &files);
-        let mut read: Vec<(Page, Vec<Raw>)> = files.par_iter().filter_map(|f| {
-            // Gone since the folder was listed.
-            let bytes = fs::read(&f.file).ok()?;
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            let (mut page, raw) = parse(&f.path, text);
-            page.changed = f.changed / 1_000_000;
-            page.aside = settings.aside.iter().any(|a| within(&f.path, a));
-            Some((page, raw))
-        }).collect();
-        let by_path: HashMap<String, usize> = read.iter().enumerate().map(|(i, (p, _))| (p.path.clone(), i)).collect();
+        let read = pages(&root, &files);
+        let mut read: Vec<(Page, Vec<Raw>)> = read.into_iter().map(|(f, p, text)| (Page {
+            path: f.path.clone(), title: p.title, lead: p.lead, summary: p.summary, body: p.body, sections: p.sections, links: vec![], group: 0,
+            text: text.map_or_else(OnceLock::new, OnceLock::from), file: f.file.clone(), was: (f.size, f.changed), changed: f.changed / 1_000_000, aside: settings.aside.iter().any(|a| within(&f.path, a)),
+        }, p.links)).collect();
+        let by_path: FxHashMap<String, usize> = read.iter().enumerate().map(|(i, (p, _))| (p.path.clone(), i)).collect();
         // [[Name]] of Obsidian: the page with this name, wherever it lies; the shortest path wins.
-        let mut by_name: HashMap<String, usize> = HashMap::new();
+        let mut by_name: FxHashMap<String, usize> = FxHashMap::default();
         for (i, (p, _)) in read.iter().enumerate() {
             let short = |x: usize| (read[x].0.path.matches('/').count(), read[x].0.path.len());
             by_name.entry(stem(&p.path).to_lowercase()).and_modify(|x| if short(i) < short(*x) { *x = i }).or_insert(i);
         }
-        let slugs: Vec<HashSet<&str>> = read.iter().map(|(p, _)| p.sections.iter().map(|s| s.slug.as_str()).collect()).collect();
+        let slugs: Vec<FxHashSet<&str>> = read.iter().map(|(p, _)| p.sections.iter().map(|s| s.slug.as_str()).collect()).collect();
         let look = Look { root: &root, by_path: &by_path, by_name: &by_name, slugs: &slugs };
         let links: Vec<Vec<Link>> = read.par_iter().enumerate().map(|(i, (p, raw))| raw.iter().map(|r| look.resolve(i, &p.path, r)).collect()).collect();
         for ((p, _), l) in read.iter_mut().zip(links) { p.links = l; }
@@ -181,11 +189,81 @@ pub fn stem(path: &str) -> &str { let name = path.rsplit('/').next().unwrap_or(p
 
 // --- Reading one page
 
+#[derive(Serialize, Deserialize)]
 struct Raw { to: String, text: String, line: usize, wiki: bool }
+/// What a file says, whatever stands around it.
+#[derive(Serialize, Deserialize)]
+struct Parsed { title: String, lead: String, summary: Option<String>, body: usize, sections: Vec<Section>, links: Vec<Raw> }
+
+fn cache(what: &str, root: &Path) -> PathBuf { let mut h = DefaultHasher::new(); root.hash(&mut h); crate::system::cache_dir().join(format!("{what}-{:016x}.bin", h.finish())) }
+
+/// Pages read before are remembered in the cache by size and time: only what has changed is read. The text comes along when the page was read just now.
+fn pages<'a>(root: &Path, files: &'a [Found]) -> Vec<(&'a Found, Parsed, Option<String>)> {
+    type Kept = (String, Vec<(String, u64, u64, Parsed)>);
+    const VERSION: &str = env!("CARGO_PKG_VERSION");
+    let at = cache("pages", root);
+    let kept = fs::read(&at).ok().and_then(|b| postcard::from_bytes::<Kept>(&b).ok()).filter(|k| k.0 == VERSION).map(|k| k.1).unwrap_or_default();
+    let many = kept.len();
+    // Both lists are in the order of paths.
+    let mut kept = kept.into_iter().peekable();
+    let known: Vec<(&Found, Option<Parsed>)> = files.iter().map(|f| {
+        while kept.next_if(|k| k.0 < f.path).is_some() {}
+        (f, kept.next_if(|k| k.0 == f.path).filter(|k| (k.1, k.2) == (f.size, f.changed)).map(|k| k.3))
+    }).collect();
+    let fresh = many != files.len() || known.iter().any(|k| k.1.is_none());
+    let read: Vec<(&Found, Parsed, Option<String>)> = known.into_par_iter().filter_map(|(f, p)| {
+        if let Some(p) = p { return Some((f, p, None)) }
+        // Gone since the folder was listed.
+        let text = String::from_utf8_lossy(&fs::read(&f.file).ok()?).into_owned();
+        Some((f, parse(&f.path, &text), Some(text)))
+    }).collect();
+    if fresh {
+        #[derive(Serialize)]
+        struct Row<'a>(&'a str, u64, u64, &'a Parsed);
+        let rows: Vec<Row> = read.iter().map(|(f, p, _)| Row(&f.path, f.size, f.changed, p)).collect();
+        // Without a cache the base is only read more slowly.
+        if let Ok(b) = postcard::to_stdvec(&(VERSION, rows)) { let _ = crate::system::write_own(&at, &b); }
+    }
+    read
+}
+
+impl Base {
+    /// For who reads every page: the texts lie in the cache one after another, because opening thousands of files takes longer than a search.
+    /// First the length of the list, then the list, then the texts.
+    pub fn texts(&self) {
+        type List<P> = (String, Vec<(P, u64, u64, usize)>);
+        if self.pages.iter().all(|p| p.text.get().is_some()) { return }
+        let at = cache("texts", &self.root);
+        let kept = fs::read(&at).ok().and_then(|b| {
+            let long = u32::from_le_bytes(b.get(..4)?.try_into().ok()?) as usize;
+            let list: List<String> = postcard::from_bytes(b.get(4..4 + long)?).ok()?;
+            (list.0 == env!("CARGO_PKG_VERSION")).then_some((list.1, b, 4 + long))
+        });
+        let mut old = 0;
+        if let Some((list, b, mut from)) = kept {
+            let mut found = vec![];
+            for (path, size, changed, long) in list {
+                match self.by_path.get(&path).map(|i| &self.pages[*i]).filter(|p| p.was == (size, changed)) { Some(p) => found.push((p, from, from + long)), None => old += 1 }
+                from += long;
+            }
+            found.into_par_iter().with_min_len(64).for_each(|(p, a, z)| if p.text.get().is_none() && let Some(t) = b.get(a..z).and_then(|t| std::str::from_utf8(t).ok()) { let _ = p.text.set(t.to_owned()); });
+        }
+        let read: usize = self.pages.par_iter().filter(|p| p.text.get().is_none()).map(|p| { p.text(); 1 }).sum();
+        // A few changed pages are read from their files: writing all the texts again after every edit would cost more.
+        if old + read > 8 + self.pages.len() / 100 {
+            let list: List<&str> = (env!("CARGO_PKG_VERSION").into(), self.pages.iter().map(|p| (p.path.as_str(), p.was.0, p.was.1, p.text().len())).collect());
+            let Ok(head) = postcard::to_stdvec(&list) else { return };
+            let mut b = (head.len() as u32).to_le_bytes().to_vec();
+            b.extend(head);
+            for p in &self.pages { b.extend(p.text().as_bytes()); }
+            let _ = crate::system::write_own(&at, &b);
+        }
+    }
+}
 
 pub fn options() -> Options { Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_WIKILINKS | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS }
 
-fn parse(path: &str, text: String) -> (Page, Vec<Raw>) {
+fn parse(path: &str, text: &str) -> Parsed {
     let starts: Vec<usize> = std::iter::once(0).chain(text.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i + 1)).collect();
     let line = |at: usize| starts.partition_point(|s| *s <= at);
     let mut raw = vec![];
@@ -195,7 +273,7 @@ fn parse(path: &str, text: String) -> (Page, Vec<Raw>) {
     let (mut heading, mut paragraph, mut in_meta) = (None::<(HeadingLevel, usize, String)>, false, false);
     let mut open: Vec<(Raw, bool)> = vec![];
     let mut seen: HashMap<String, usize> = HashMap::new();
-    for (e, at) in Parser::new_ext(&text, options()).into_offset_iter() {
+    for (e, at) in Parser::new_ext(text, options()).into_offset_iter() {
         match e {
             Event::Start(Tag::MetadataBlock(_)) => in_meta = true,
             Event::End(TagEnd::MetadataBlock(_)) => { in_meta = false; body = at.end; }
@@ -240,7 +318,7 @@ fn parse(path: &str, text: String) -> (Page, Vec<Raw>) {
     sections.last_mut().unwrap().end = text.len();
     let title = meta.get("title").filter(|t| !t.is_empty()).cloned().or(title).filter(|t| !t.is_empty()).unwrap_or_else(|| stem(path).to_owned());
     let summary = meta.remove("summary").or_else(|| meta.remove("description")).filter(|s| !s.is_empty());
-    (Page { path: path.into(), title, lead: lead.trim().into(), summary, body, text, sections, links: vec![], aside: false, group: 0, changed: 0 }, raw)
+    Parsed { title, lead: lead.trim().into(), summary, body, sections, links: raw }
 }
 
 /// The address of a heading, as GitHub makes it.
@@ -250,7 +328,7 @@ pub fn slug(heading: &str) -> String {
 
 // --- Where a link leads
 
-struct Look<'a> { root: &'a Path, by_path: &'a HashMap<String, usize>, by_name: &'a HashMap<String, usize>, slugs: &'a [HashSet<&'a str>] }
+struct Look<'a> { root: &'a Path, by_path: &'a FxHashMap<String, usize>, by_name: &'a FxHashMap<String, usize>, slugs: &'a [FxHashSet<&'a str>] }
 
 /// `a/b/../c` => `a/c`. None: it leads out of the base.
 fn join(dir: &str, rel: &str) -> Option<String> {

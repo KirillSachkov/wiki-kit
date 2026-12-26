@@ -10,7 +10,7 @@ English · [Русский](README.ru.md)
 
 - **Your files stay yours.** Nothing is imported, no database. Connecting a base changes nothing in it.
 - **Only what is real.** A dot is a file, a line is a link that stands in its text. A broken link is named with its page and line.
-- **Fast.** One program in Rust, about 40 ms for 800 pages. Nothing runs in the background.
+- **Fast.** One program in Rust, about 15 ms for 900 pages and 50 ms for 10 000. Nothing runs in the background.
 - **Search that knows words.** Forms of words in English and Russian, slips of the finger, exact addresses and paths. What you keep in the archive comes last.
 - **Agents keep it in order.** The skill `llm-wiki` teaches them to look before they advise, to write down what you decide, one record in one place, and to follow the rules of your base.
 - **Several bases.** One program for all of them.

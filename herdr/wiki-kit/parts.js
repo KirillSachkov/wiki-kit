@@ -36,9 +36,9 @@ export const tab = (t, id, label, on, press, n = null) =>
     .hover(s => s.text_color(t.foreground)).on_click(pressed(press)).child(label).children(n ? [div().text_size(12).text_color(t.working).child(String(n))] : []);
 export const empty = (t, text) => div().px(16).py(14).text_size(12.5).line_height('19px').text_color(t.dim).child(text);
 export const caption = (t, text) => h_flex().h(34).pl(16).pr(12).items_center().child(div().flex_1().min_w(0).truncate().text_size(11).font_semibold().text_color(t.muted).child(text.toUpperCase()));
-// A line of a list: a mark, a name, a few words under it.
+// A line of a list: a mark, a name, a few words under it. In a list drawn as it is scrolled the press belongs to the list.
 export const row = (t, id, { mark, name, sub, side, press, on = false }) =>
-  h_flex().id(id).min_h(sub ? 44 : 30).mx(6).px(10).gap(10).items_center().rounded(7).when(on, x => x.bg(t.selected)).cursor_pointer().hover(s => s.bg(t.hover)).active(s => s.bg(t.selected)).on_click(pressed(press))
+  h_flex().id(id).min_h(sub ? 44 : 30).mx(6).px(10).gap(10).items_center().rounded(7).when(on, x => x.bg(t.selected)).cursor_pointer().hover(s => s.bg(t.hover)).active(s => s.bg(t.selected)).when(Boolean(press), x => x.on_click(pressed(press)))
     .children(mark ? [mark] : [])
     .child(v_flex().flex_1().min_w(0).gap(1).child(div().w_full().truncate().child(name)).children(sub ? [div().w_full().truncate().text_size(12).text_color(t.muted).child(sub)] : []))
     .children(side ? [side] : []);

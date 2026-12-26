@@ -9,7 +9,10 @@ export class Graph {
   constructor(canvas, pick) {
     Object.assign(this, { canvas, pick, camera: new Camera(), over: -1, chosen: -1, found: null, off: new Set(), aside: true, hold: new Map() });
     new ResizeObserver(() => this.resize()).observe(canvas);
-    night.addEventListener('change', () => this.draw());
+    night.addEventListener('change', () => {
+      this.colors = null;
+      this.draw();
+    });
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, e => this.up(e, name === 'pointerup'));
@@ -42,9 +45,35 @@ export class Graph {
     if (!same) this.fitted = false;
     this.draw();
   }
-  sift() {
-    this.on = visible(this.m, { off: this.off, aside: this.aside });
+  // The same pages with the same links; their names may be new.
+  renew(m) {
+    this.m = m;
     this.draw();
+  }
+  // What is on screen goes into paths once: a drawing then only moves and stretches them.
+  sift() {
+    const { m, list } = this;
+    this.on = visible(m, { off: this.off, aside: this.aside });
+    this.links = new Path2D();
+    for (let n = 0; n < m.edges.length; n += 2) {
+      const [a, b] = [m.edges[n], m.edges[n + 1]];
+      if (!this.on[a] || !this.on[b]) continue;
+      this.links.moveTo(list[a].x, list[a].y);
+      this.links.lineTo(list[b].x, list[b].y);
+    }
+    this.dots = this.spots(this.order.filter(j => this.on[j]), 0);
+    this.draw();
+  }
+  spots(which, grow) {
+    const by = new Map();
+    for (const j of which) {
+      const g = this.m.pages[j].group;
+      if (!by.has(g)) by.set(g, new Path2D());
+      const { x, y, r } = this.list[j];
+      by.get(g).moveTo(x + r + grow, y);
+      by.get(g).arc(x, y, r + grow, 0, Math.PI * 2);
+    }
+    return by;
   }
   resize() {
     const { width, height } = this.canvas.getBoundingClientRect();
@@ -129,7 +158,7 @@ export class Graph {
       c.fit(bounds(list.filter((_, i) => on[i])));
     }
     const x = this.canvas.getContext('2d');
-    const [fg, muted, dim, link, ground] = ['--fg', '--muted', '--dim', '--link', '--graph'].map(css);
+    const [fg, muted, dim, link, ground] = (this.colors ??= ['--fg', '--muted', '--dim', '--link', '--graph'].map(css));
     const place = () => x.setTransform(c.k * this.scale, 0, 0, c.k * this.scale, (c.w / 2 - c.x * c.k) * this.scale, (c.h / 2 - c.y * c.k) * this.scale);
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -139,29 +168,15 @@ export class Graph {
     x.strokeStyle = muted;
     x.globalAlpha = lit ? 0.08 : 0.24;
     x.lineWidth = 0.7 / c.k;
-    x.beginPath();
-    for (let n = 0; n < m.edges.length; n += 2) {
-      const [a, b] = [m.edges[n], m.edges[n + 1]];
-      if (!on[a] || !on[b]) continue;
-      x.moveTo(list[a].x, list[a].y);
-      x.lineTo(list[b].x, list[b].y);
-    }
-    x.stroke();
-    const dots = (which, grow) => {
-      const by = new Map();
-      for (const j of which) {
-        const g = m.pages[j].group;
-        if (!by.has(g)) by.set(g, new Path2D());
-        by.get(g).moveTo(list[j].x + list[j].r + grow, list[j].y);
-        by.get(g).arc(list[j].x, list[j].y, list[j].r + grow, 0, Math.PI * 2);
-      }
+    x.stroke(this.links);
+    const dots = by => {
       for (const [g, p] of by) {
         x.fillStyle = colorOf(m, g, night.matches, dim);
         x.fill(p);
       }
     };
     x.globalAlpha = lit ? 0.2 : 1;
-    dots(this.order.filter(j => on[j]), 0);
+    dots(this.dots);
     x.globalAlpha = 1;
     if (lit) {
       if (i >= 0) {
@@ -176,7 +191,7 @@ export class Graph {
         x.stroke();
         x.globalAlpha = 1;
       }
-      dots(lit, 0.8);
+      dots(this.spots(lit, 0.8));
     }
     x.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     x.textAlign = 'center';

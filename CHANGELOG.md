@@ -4,6 +4,14 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+- Everything is faster. Pages that have not changed are read once: on 900 pages the base opens in 15 ms instead of 20 and a search takes 22 ms instead of 30–60; on 10 000 pages it is 50 ms instead of 150.
+- The tab and the page in the browser search with every letter, without a pause before it.
+- The graph in Herdr is made ready beforehand and opens at once; moving it costs the window two to three times less. An edit that changes no links leaves the picture as it is.
+- Long folders open at once in full, and `Recent` shows 300 pages.
+- The tab hears of a changed page from the system within half a second instead of asking every three.
+- Clearing the search in the tab brings the list of pages back at once.
 - The skill says when a record gets a file of its own and when a page is split, and tells agents to open every page that fits the question.
 
 ## [0.1.1] - 2026-12-26
@@ -23,6 +31,7 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/KirillSachkov/wiki-kit/releases/tag/v0.1.0

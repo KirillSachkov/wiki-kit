@@ -5,6 +5,24 @@ const DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', 
 const LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 export const colorOf = (look, group, dark, plain) => look.groups[group]?.color ?? (group ? (dark ? DARK : LIGHT)[(group - 1) % 8] : plain);
 
+// Does `work` for the newest value at once, and one at a time: what came in between is passed over. So an answer is never awaited longer than it takes.
+export function newest(work) {
+  let [next, waits, busy] = [null, false, false];
+  return async value => {
+    [next, waits] = [value, true];
+    if (busy) return;
+    busy = true;
+    try {
+      while (waits) {
+        waits = false;
+        await work(next);
+      }
+    } finally {
+      busy = false;
+    }
+  };
+}
+
 // The answer to "look" with names in place of numbers.
 export function model(look) {
   const pages = look.pages.map(([path, title, group, links, aside, changed], i) => {
@@ -17,7 +35,7 @@ export function model(look) {
     near[a].push(b);
     near[b].push(a);
   }
-  return { ...look, pages, near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
+  return { ...look, pages, tint: pages.map(p => (p.aside ? -1 - p.group : p.group)).join(), near: near.map(l => [...new Set(l)]), at: new Map(pages.map(p => [p.path, p])) };
 }
 
 // Folders with their pages: { path, name, count, dirs, pages }.

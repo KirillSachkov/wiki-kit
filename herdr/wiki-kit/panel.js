@@ -1,15 +1,14 @@
 // The tab: search, the folders of the base, what has changed lately, what is broken, and a page to read.
 import { div } from 'gpui-kit';
-import { h_flex, v_flex, Input, InputState, ScrollHandle, Scrollbar } from 'gpui-base';
+import { h_flex, v_flex, v_virtual_list, Input, InputState, ScrollHandle, Scrollbar } from 'gpui-base';
 import { checking, layout, nextCommand, pickFolder, run, theme, window } from 'herdr';
-import { above, ago, recent, rows, tree } from './model.js';
+import { prepare } from './map.js';
+import { ago, newest, recent, rows, tree } from './model.js';
 import { bones, button, caption, dot, empty, FONT, icon, iconButton, row, tab } from './parts.js';
 import { Reader } from './reader.js';
-import { act, ask, browse, color, look, SELF, showGraph, store, turned, watch } from './store.js';
+import { act, ask, browse, color, keepFresh, look, SELF, showGraph, store, turned, watch } from './store.js';
 import { agoText, L, linksText, pagesText } from './words.js';
 
-// How old what is on screen may be: agents write pages without a word.
-const FRESH = 3000;
 // Rows of a list drawn before the person asks for more.
 const PAGE = 150;
 
@@ -23,13 +22,12 @@ export class Panel {
     Object.assign(this, { tab: 'pages', limit: PAGE, found: null, menu: false });
     this.open = new Set();
     this.search = InputState.new({ placeholder: L('Search the base', 'Поиск по базе') });
-    this.search.on('change', () => this.find());
+    this.finds = newest(words => this.find(words));
+    this.search.on('change', () => this.finds(this.search.value().trim()));
     this.reader = new Reader(cx, { graph: path => showGraph(path) });
     if (checking()) return;
     cx.spawn(() => look());
-    cx.timer.every(500, () => {
-      if (shown() && Date.now() - store.asked > FRESH) look();
-    });
+    keepFresh(cx, shown);
     cx.spawn(async cx => {
       for (;;) {
         const c = await nextCommand();
@@ -46,29 +44,23 @@ export class Panel {
     this.limit = PAGE;
     this.list.scroll_to_item(0);
   }
-  // Asked after a short rest of the fingers; an answer to earlier words is dropped.
-  find() {
-    const words = this.search.value().trim();
-    const mine = (this.asking = {});
-    if (!words) {
-      this.found = null;
-      this.cx.notify();
-      return;
+  // A value put by the program is no change for the field.
+  clear() {
+    this.search.set_value('');
+    this.finds('');
+  }
+  async find(words) {
+    let found = null;
+    try {
+      if (words) found = await ask('search', { words, limit: 60, base: store.m?.base.name });
+    } catch (e) {
+      found = { error: e.message };
     }
-    this.cx.spawn(async cx => {
-      await cx.sleep(90);
-      if (this.asking !== mine) return;
-      try {
-        const a = await ask('search', { words, limit: 60, base: store.m?.base.name });
-        if (this.asking !== mine) return;
-        this.found = a;
-        this.top();
-      } catch (e) {
-        if (this.asking !== mine) return;
-        this.found = { error: e.message };
-      }
-      cx.notify();
-    });
+    // While the person types, answers to the letters before are shown too: they are close to what is wanted.
+    if (!words !== !this.search.value().trim()) return;
+    if (found && this.found?.words !== words) this.top();
+    this.found = found;
+    this.cx.notify();
   }
 
   draw() {
@@ -81,14 +73,16 @@ export class Panel {
         this.open = new Set();
         if (this.root) this.reader.close();
       }
-      Object.assign(this, { of: m, root: m.base.path, tree: tree(m.pages), late: recent(m.pages, 60) });
-      if (this.found) this.find();
+      Object.assign(this, { of: m, root: m.base.path, tree: tree(m.pages), late: recent(m.pages, 300) });
+      if (this.found) this.finds(this.search.value().trim());
+      // The graph is made ready once the person has had what they came for.
+      this.cx.timer.after(400, () => this.of === store.m && this.cx.spawn(cx => prepare(cx).catch(() => {})));
     }
     const el = v_flex().id('wk').size_full().min_h(0).text_size(13).text_color(t.foreground).font_family(FONT()).key_context('WikiKit').on_key_down((e, cx) => {
       if (e.key !== 'escape') return;
       if (this.menu) this.menu = false;
       else if (this.reader.at) this.reader.back();
-      else if (this.search.value()) this.search.set_value('');
+      else if (this.search.value()) this.clear();
       else return;
       cx.stop_propagation();
       cx.notify();
@@ -126,7 +120,7 @@ export class Panel {
   field(t) {
     return h_flex().flex_none().h(32).mx(12).mb(6).px(9).gap(7).items_center().rounded(8).border_1().border_color(t.input)
       .child(icon('search', 14, t.dim)).child(div().flex_1().min_w(0).child(Input.new(this.search)))
-      .children(this.search.value() ? [iconButton(t, 'wk-clear', 'x', L('Clear', 'Очистить'), () => this.search.set_value(''), { size: 12 })] : []);
+      .children(this.search.value() ? [iconButton(t, 'wk-clear', 'x', L('Clear', 'Очистить'), () => this.clear(), { size: 12 })] : []);
   }
   tabs(t, m) {
     const go = id => () => {
@@ -150,7 +144,9 @@ export class Panel {
     else if (store.none) items = [empty(t, L('Connect a folder with Markdown files. A vault of Obsidian fits as it is; nothing in the folder changes.', 'Подключи папку с файлами Markdown. Хранилище Obsidian подойдёт как есть, в папке ничего не изменится.')), h_flex().px(16).child(button(t, 'wk-add', L('Choose a folder', 'Выбрать папку'), () => this.connect(), { main: true }))];
     else if (!m) items = [div().h(8), bones(t, 8)];
     else if (this.found) items = this.hits(t);
-    else items = { pages: () => this.pages(t), late: () => this.recent(t), check: () => this.check(t, m) }[this.tab]();
+    else if (this.tab === 'pages') return this.pages(t);
+    else if (this.tab === 'late') return this.recent(t);
+    else items = this.check(t, m);
     return div().flex_1().min_h(0).relative()
       .child(v_flex().id(`wk-body-${this.tab}`).absolute().inset_0().overflow_y_scroll().track_scroll(this.list).pt(4).pb(12).children(items.map(x => div().w_full().flex_none().child(x))))
       .child(Scrollbar.vertical(`wk-body-${this.tab}`).absolute().inset_0());
@@ -161,24 +157,30 @@ export class Panel {
   most(t, list, draw) {
     return [...list.slice(0, this.limit).map(draw), ...(list.length > this.limit ? [row(t, 'wk-list-more', { name: L(`Show ${list.length - this.limit} more`, `Показать ещё ${list.length - this.limit}`), press: () => (this.limit += PAGE * 2) })] : [])];
   }
+  // A long list draws only what is on screen.
+  long(id, list, height, key, draw, press) {
+    return div().flex_1().min_h(0).relative()
+      .child(v_virtual_list(id, list.length, height, i => key(list[i]), r => list.slice(r.start, r.end).map(draw)).size_full().pt(4).pb(12).on_item_click((k, cx) => {
+        const x = list.find(x => key(x) === k);
+        if (x) press(x);
+        cx.notify();
+      })).child(Scrollbar.vertical(id).absolute().inset_0());
+  }
   pages(t) {
-    return this.most(t, rows(this.tree, this.open), x => {
-      const pad = 10 + x.depth * 14;
-      const line = h_flex().h(28).mx(6).pl(pad).pr(10).gap(7).items_center().rounded(6).cursor_pointer().hover(s => s.bg(t.hover));
-      if (x.dir) return line.id(`wk-d-${x.dir.path}`).on_click((_e, cx) => {
-        if (x.open) this.open.delete(x.dir.path);
-        else this.open.add(x.dir.path);
-        cx.notify();
-      }).child(icon(x.open ? 'chevron-down' : 'chevron-right', 12, t.dim)).child(icon('folder', 14, t.muted)).child(div().flex_1().min_w(0).truncate().child(x.dir.name)).child(div().flex_none().text_size(12).text_color(t.dim).child(String(x.dir.count)));
-      return line.id(`wk-p-${x.page.path}`).tooltip(x.page.path).on_click((_e, cx) => {
-        this.read(x.page);
-        cx.notify();
-      }).child(h_flex().w(12).flex_none().justify_center().child(dot(color(t, x.page.group), 7))).child(div().flex_1().min_w(0).truncate().when(x.page.aside, d => d.text_color(t.muted)).child(x.page.title));
+    const key = x => (x.dir ? `d${x.dir.path}` : `p${x.page.path}`);
+    return this.long('wk-tree', rows(this.tree, this.open), 28, key, x => {
+      const line = h_flex().id(key(x)).h(28).mx(6).pl(10 + x.depth * 14).pr(10).gap(7).items_center().rounded(6).cursor_pointer().hover(s => s.bg(t.hover));
+      if (x.dir) return line.child(icon(x.open ? 'chevron-down' : 'chevron-right', 12, t.dim)).child(icon('folder', 14, t.muted)).child(div().flex_1().min_w(0).truncate().child(x.dir.name)).child(div().flex_none().text_size(12).text_color(t.dim).child(String(x.dir.count)));
+      return line.tooltip(x.page.path).child(h_flex().w(12).flex_none().justify_center().child(dot(color(t, x.page.group), 7))).child(div().flex_1().min_w(0).truncate().when(x.page.aside, d => d.text_color(t.muted)).child(x.page.title));
+    }, x => {
+      if (x.page) this.read(x.page);
+      else if (x.open) this.open.delete(x.dir.path);
+      else this.open.add(x.dir.path);
     });
   }
   recent(t) {
     const now = Date.now();
-    return this.late.map(p => row(t, `wk-l-${p.i}`, { mark: dot(color(t, p.group)), name: p.title, sub: p.path, side: div().flex_none().text_size(12).text_color(t.dim).child(agoText(ago(p.changed, now))), press: () => this.read(p) }));
+    return this.long('wk-recent', this.late, 44, p => p.path, p => row(t, `wk-l-${p.i}`, { mark: dot(color(t, p.group)), name: p.title, sub: p.path, side: div().flex_none().text_size(12).text_color(t.dim).child(agoText(ago(p.changed, now))) }), p => this.read(p));
   }
   hits(t) {
     const { found } = this;

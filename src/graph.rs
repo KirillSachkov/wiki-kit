@@ -10,7 +10,7 @@ const CENTRE: f64 = 0.055;
 const NEAR: f64 = 0.85;
 
 /// A place and a size for every page, in the order of the pages.
-pub struct Graph { pub at: Vec<(f64, f64)>, pub size: Vec<f64> }
+pub struct Graph { pub at: Vec<(f64, f64)>, pub size: Vec<f64>, pub shape: String }
 
 pub fn size(links: usize) -> f64 { (2.4 + 1.15 * (links as f64).sqrt()).min(17.0) }
 
@@ -25,18 +25,22 @@ pub fn graph(base: &Base) -> Graph {
     let mut degree = vec![0; base.pages.len()];
     for (a, b) in &edges { degree[*a] += 1; degree[*b] += 1; }
     let size: Vec<f64> = degree.iter().map(|d| size(*d)).collect();
-    let mut h = DefaultHasher::new();
-    (env!("CARGO_PKG_VERSION"), &edges).hash(&mut h);
-    for p in &base.pages { p.path.hash(&mut h); }
-    let shape = format!("{:016x}", h.finish());
+    let shape = shape(base, &edges);
     type Kept = (String, HashMap<String, (f64, f64)>);
     let kept: Option<Kept> = fs::read_to_string(file(base)).ok().and_then(|s| serde_json::from_str(&s).ok());
     let known: Vec<Option<(f64, f64)>> = match &kept { Some((_, m)) => base.pages.iter().map(|p| m.get(&p.path).copied()).collect(), None => vec![None; base.pages.len()] };
-    if kept.is_some_and(|(s, _)| s == shape) && known.iter().all(Option::is_some) { return Graph { at: known.into_iter().flatten().collect(), size } }
+    if kept.is_some_and(|(s, _)| s == shape) && known.iter().all(Option::is_some) { return Graph { at: known.into_iter().flatten().collect(), size, shape } }
     let at = place(&edges, &degree, &size, &known);
     let map: HashMap<&str, (f64, f64)> = base.pages.iter().map(|p| p.path.as_str()).zip(at.iter().copied()).collect();
-    if let Ok(s) = serde_json::to_string(&(shape, map)) { let _ = system::write(&file(base), s.as_bytes()); }
-    Graph { at, size }
+    if let Ok(s) = serde_json::to_string(&(&shape, map)) { let _ = system::write_own(&file(base), s.as_bytes()); }
+    Graph { at, size, shape }
+}
+/// Which pages there are and how they are linked. Most edits leave it as it was, and the picture stands.
+pub fn shape(base: &Base, edges: &[(usize, usize)]) -> String {
+    let mut h = DefaultHasher::new();
+    (env!("CARGO_PKG_VERSION"), edges).hash(&mut h);
+    for p in &base.pages { p.path.hash(&mut h); }
+    format!("{:016x}", h.finish())
 }
 
 /// The way of d3-force: speeds that fade, links that pull by the smaller degree, far pages pushing as one.
@@ -65,6 +69,7 @@ pub fn place(edges: &[(usize, usize)], degree: &[usize], size: &[f64], known: &[
     let steps = if warm { 90 } else { 320 };
     let mut heat: f64 = if warm { 0.12 } else { 1.0 };
     let cool = 1.0 - 0.001_f64.powf(1.0 / 300.0);
+    let (mut tree, mut push) = (Tree::new(degree), vec![(0.0, 0.0); n]);
     for _ in 0..steps {
         heat -= heat * cool;
         for &(a, b) in edges {
@@ -79,8 +84,8 @@ pub fn place(edges: &[(usize, usize)], degree: &[usize], size: &[f64], known: &[
             speed[b].0 -= dx * share; speed[b].1 -= dy * share;
             speed[a].0 += dx * (1.0 - share); speed[a].1 += dy * (1.0 - share);
         }
-        let tree = Tree::new(&at, degree);
-        let push: Vec<(f64, f64)> = (0..n).into_par_iter().with_min_len(64).map(|i| tree.push(at[i], i)).collect();
+        tree.fill(&at);
+        push.par_iter_mut().enumerate().with_min_len(128).for_each_init(Vec::new, |todo, (i, p)| *p = tree.push(&at, i, todo));
         for i in 0..n {
             speed[i].0 = (speed[i].0 + push[i].0 * heat - at[i].0 * hold[i] * heat) * 0.6;
             speed[i].1 = (speed[i].1 + push[i].1 * heat - at[i].1 * hold[i] * heat) * 0.6;
@@ -130,39 +135,46 @@ fn apart(at: &mut [(f64, f64)], size: &[f64]) -> bool {
     any
 }
 
+/// Pages a leaf holds before it is split.
+const LEAF: usize = 4;
 /// Barnes and Hut: a far crowd pushes as one page in its middle.
-struct Tree<'a> { nodes: Vec<Node>, at: &'a [(f64, f64)], mass: Vec<f64> }
-#[derive(Clone, Default)]
-struct Node { x: f64, y: f64, half: f64, mass: f64, mx: f64, my: f64, kids: [u32; 4], pages: Vec<u32> }
-impl<'a> Tree<'a> {
-    fn new(at: &'a [(f64, f64)], degree: &[usize]) -> Self {
+struct Tree { nodes: Vec<Node>, mass: Vec<f64> }
+#[derive(Clone, Copy, Default)]
+struct Node { x: f64, y: f64, half: f64, mass: f64, mx: f64, my: f64, kids: [u32; 4], pages: [u32; LEAF], many: u32, inner: bool }
+impl Tree {
+    fn new(degree: &[usize]) -> Self { Tree { nodes: vec![], mass: degree.iter().map(|d| Self::mass(*d)).collect() } }
+    /// A page with many links needs more room around it.
+    fn mass(degree: usize) -> f64 { 1.0 + (degree as f64).sqrt() * 0.22 }
+    /// The pages have moved: the same memory is filled anew.
+    fn fill(&mut self, at: &[(f64, f64)]) {
         let (mut a, mut b) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
         for p in at { a = (a.0.min(p.0), a.1.min(p.1)); b = (b.0.max(p.0), b.1.max(p.1)); }
         let half = ((b.0 - a.0).max(b.1 - a.1) / 2.0).max(1.0) + 1.0;
-        let mut t = Tree { nodes: vec![Node { x: (a.0 + b.0) / 2.0, y: (a.1 + b.1) / 2.0, half, ..Node::default() }], at, mass: degree.iter().map(|d| Self::mass(*d)).collect() };
-        for i in 0..at.len() { t.add(i); }
-        for n in &mut t.nodes { if n.mass > 0.0 { n.mx /= n.mass; n.my /= n.mass; } }
-        t
+        self.nodes.clear();
+        self.nodes.push(Node { x: (a.0 + b.0) / 2.0, y: (a.1 + b.1) / 2.0, half, ..Node::default() });
+        for i in 0..at.len() { self.add(at, i); }
+        for n in &mut self.nodes { if n.mass > 0.0 { n.mx /= n.mass; n.my /= n.mass; } }
     }
-    /// A page with many links needs more room around it.
-    fn mass(degree: usize) -> f64 { 1.0 + (degree as f64).sqrt() * 0.22 }
-    fn add(&mut self, i: usize) {
-        let (p, m) = (self.at[i], self.mass[i]);
+    fn add(&mut self, at: &[(f64, f64)], i: usize) {
+        let (p, m) = (at[i], self.mass[i]);
         let mut n = 0;
         for depth in 0.. {
             let node = &mut self.nodes[n];
             node.mass += m; node.mx += p.0 * m; node.my += p.1 * m;
-            if node.kids == [0; 4] {
-                node.pages.push(i as u32);
-                if node.pages.len() <= 4 || depth > 40 { return }
-                for j in std::mem::take(&mut self.nodes[n].pages) {
-                    let (q, mj) = (self.at[j as usize], self.mass[j as usize]);
+            if !node.inner {
+                let many = node.many as usize;
+                if many < LEAF { node.pages[many] = i as u32; node.many += 1; return }
+                // So many at one point are parted by `apart`.
+                if depth > 40 { return }
+                node.inner = true;
+                let pages = node.pages;
+                for j in pages {
+                    let (q, mj) = (at[j as usize], self.mass[j as usize]);
                     let k = self.kid(n, q);
                     let kid = &mut self.nodes[k];
                     kid.mass += mj; kid.mx += q.0 * mj; kid.my += q.1 * mj;
-                    kid.pages.push(j);
+                    kid.pages[kid.many as usize] = j; kid.many += 1;
                 }
-                return
             }
             n = self.kid(n, p);
         }
@@ -177,25 +189,27 @@ impl<'a> Tree<'a> {
         self.nodes[n].kids[k] = (self.nodes.len() - 1) as u32;
         self.nodes.len() - 1
     }
-    fn push(&self, p: (f64, f64), own: usize) -> (f64, f64) {
+    fn push(&self, at: &[(f64, f64)], own: usize, todo: &mut Vec<u32>) -> (f64, f64) {
+        let p = at[own];
         let mut out = (0.0, 0.0);
-        let mut todo = vec![0usize];
+        todo.push(0);
         while let Some(n) = todo.pop() {
-            let node = &self.nodes[n];
-            if node.mass == 0.0 { continue }
-            let (dx, dy) = (node.mx - p.0, node.my - p.1);
-            let d = dx * dx + dy * dy;
-            let leaf = node.kids == [0; 4];
-            if !leaf && node.half * node.half * 4.0 < NEAR * NEAR * d { let k = PUSH * node.mass / d.max(1.0); out.0 += dx * k; out.1 += dy * k; continue }
-            if !leaf { todo.extend(node.kids.iter().filter(|k| **k != 0).map(|k| *k as usize)); continue }
-            for &j in &node.pages {
-                if j as usize == own { continue }
-                let q = self.at[j as usize];
+            let node = &self.nodes[n as usize];
+            if node.inner {
+                let (dx, dy) = (node.mx - p.0, node.my - p.1);
+                let d = dx * dx + dy * dy;
+                if node.half * node.half * 4.0 < NEAR * NEAR * d { let k = PUSH * node.mass / d.max(1.0); out.0 += dx * k; out.1 += dy * k; }
+                else { todo.extend(node.kids.iter().filter(|k| **k != 0)); }
+                continue
+            }
+            for &j in &node.pages[..node.many as usize] {
+                let j = j as usize;
+                if j == own { continue }
+                let q = at[j];
                 let (mut dx, mut dy) = (q.0 - p.0, q.1 - p.1);
                 // Two at one point still part.
-                if dx == 0.0 && dy == 0.0 { dx = if (j as usize) < own { -1e-2 } else { 1e-2 }; dy = 1e-3; }
-                let d = (dx * dx + dy * dy).max(4.0);
-                let k = PUSH * self.mass[j as usize] / d;
+                if dx == 0.0 && dy == 0.0 { dx = if j < own { -1e-2 } else { 1e-2 }; dy = 1e-3; }
+                let k = PUSH * self.mass[j] / (dx * dx + dy * dy).max(4.0);
                 out.0 += dx * k; out.1 += dy * k;
             }
         }

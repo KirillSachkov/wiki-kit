@@ -100,7 +100,7 @@ pub fn uninstall() -> Result<()> {
     crate::herdr::take()?;
     skill_take()?;
     // Only files of our own: both folders may be named by the person.
-    let ours = |n: &str| n == "config.json" || n == "server.json" || n.starts_with("graph-") && n.ends_with(".json");
+    let ours = |n: &str| n == "config.json" || n == "server.json" || n.starts_with("graph-") && n.ends_with(".json") || (n.starts_with("pages-") || n.starts_with("texts-")) && n.ends_with(".bin");
     for d in [system::config_dir(), system::cache_dir()] {
         for e in fs::read_dir(&d).into_iter().flatten().flatten() { if ours(&e.file_name().to_string_lossy()) { fs::remove_file(e.path())?; } }
         let _ = fs::remove_dir(&d);

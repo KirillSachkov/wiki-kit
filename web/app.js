@@ -1,5 +1,5 @@
 // The base in the browser. It asks the program (src/ask.rs) the same questions as the tab in Herdr; model.js is the tab's own.
-import { above, ago, colorOf, model, recent, rows, target, tree } from './model.js';
+import { above, ago, colorOf, model, newest, recent, rows, target, tree } from './model.js';
 import { Graph, night } from './graph.js';
 
 // The program writes its language into the page.
@@ -83,6 +83,8 @@ const when = ms => {
 function list() {
   const { m } = state;
   const out = [];
+  // The page that is open: its row must be there at once.
+  let here = 0;
   if (!m) return $('list').replaceChildren(...start());
   if (state.found) {
     if (!state.found.hits.length) out.push(el('div.empty', {}, L('Nothing found. Fewer words or another form may help.', 'Ничего не нашлось. Попробуй меньше слов или другие.')));
@@ -101,9 +103,12 @@ function list() {
         r.setAttribute('aria-expanded', x.open);
         out.push(r);
       } else {
-        const r = row({ mark: dot(x.page.group), name: x.page.title, press: read(x.page), path: x.page.path, dim: x.page.aside });
-        r.style = pad;
-        out.push(r);
+        if (x.page.path === state.page?.path) here = out.length;
+        out.push(() => {
+          const r = row({ mark: dot(x.page.group), name: x.page.title, press: read(x.page), path: x.page.path, dim: x.page.aside });
+          r.style = pad;
+          return r;
+        });
       }
     }
   } else if (state.tab === 'recent') for (const p of recent(m.pages, 80)) out.push(row({ mark: dot(p.group), name: p.title, sub: p.path, side: el('span.when', {}, when(p.changed)), press: read(p), path: p.path }));
@@ -115,7 +120,16 @@ function list() {
     part(L('Pages without links', 'Страницы без связей'), m.alone.map(i => row({ mark: dot(m.pages[i].group), name: m.pages[i].title, sub: m.pages[i].path, press: read(m.pages[i]) })));
     if (!out.length) out.push(el('div.empty', {}, L('All links lead somewhere', 'Все ссылки на месте')));
   }
-  $('list').replaceChildren(...out);
+  // The first screens at once, the rest of a long list between the frames.
+  const mine = (state.filling = {});
+  const next = n => out.splice(0, n).map(x => (typeof x === 'function' ? x() : x));
+  const more = () => {
+    if (state.filling !== mine || !out.length) return;
+    $('list').append(...next(400));
+    requestAnimationFrame(more);
+  };
+  $('list').replaceChildren(...next(Math.max(300, here + 60, Math.ceil(($('list').scrollTop + innerHeight) / 24))));
+  requestAnimationFrame(more);
 }
 function start() {
   const input = el('input', { placeholder: '~/notes', 'aria-label': L('Folder', 'Папка') });
@@ -289,9 +303,15 @@ async function look() {
     legend();
     list();
     const m = state.m;
-    const g = await ask('graph', { base: m.base.name });
-    if (g.at.length === m.pages.length * 2) graph.set(m, g);
-    else state.stamp = null;
+    const look = `${m.base.path} ${m.shape} ${m.tint}`;
+    if (state.look === look) graph.renew(m);
+    else {
+      const g = await ask('graph', { base: m.base.name });
+      if (g.shape === m.shape) {
+        state.look = look;
+        graph.set(m, g);
+      } else state.stamp = null;
+    }
     if (first || state.page) route();
   } catch (e) {
     say(e.message);
@@ -299,24 +319,18 @@ async function look() {
     looking = false;
   }
 }
-let typing;
-let last;
-$('search').addEventListener('input', () => {
-  clearTimeout(typing);
-  typing = setTimeout(async () => {
-    const words = $('search').value.trim();
-    last = words;
-    const found = words && state.m ? await ask('search', { words, limit: 200, base: state.m.base.name }).catch(e => (say(e.message), null)) : null;
-    if (last !== words) return;
-    Object.assign(state, { found, pick: 0 });
-    graph.found = found?.hits.map(h => h.path) ?? null;
-    if (found) graph.chosen = -1;
-    graph.draw();
-    tabs();
-    list();
-    $('list').scrollTop = 0;
-  }, 100);
+const find = newest(async words => {
+  const found = words && state.m ? await ask('search', { words, limit: 200, base: state.m.base.name }).catch(e => (say(e.message), null)) : null;
+  if (!words !== !$('search').value.trim()) return;
+  Object.assign(state, { found, pick: 0 });
+  graph.found = found?.hits.map(h => h.path) ?? null;
+  if (found) graph.chosen = -1;
+  graph.draw();
+  tabs();
+  list();
+  $('list').scrollTop = 0;
 });
+$('search').addEventListener('input', () => find($('search').value.trim()));
 $('search').addEventListener('keydown', e => {
   const hits = state.found?.hits;
   if (e.key === 'Escape') {

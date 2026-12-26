@@ -1,9 +1,9 @@
 //! Search by words in Russian and English: forms of a word are one word, a question need not match whole.
-//! Nothing is kept on the disk: the pages are in memory anyway, and reading them all takes less than an index would cost to keep right.
+//! There is no index: going through all the texts takes less than an index would cost to keep right.
 use crate::base::{Base, Page, Section, plain, within};
 use rayon::prelude::*;
 use rust_stemmers::{Algorithm, Stemmer};
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub struct Ask<'a> { pub words: &'a str, pub limit: usize, pub aside: bool, pub folder: Option<&'a str> }
 pub struct Hit { pub page: usize, pub heading: String, pub line: usize, /// Pieces of the line; `true` is a word that was asked for.
@@ -24,24 +24,35 @@ impl Words {
         if cyrillic { self.ru.stem(w).into_owned() } else { self.en.stem(w).into_owned() }
     }
 }
-fn low(c: char) -> char { match c { 'ё' | 'Ё' => 'е', c if c.is_ascii() => c.to_ascii_lowercase(), c => c.to_lowercase().next().unwrap_or(c) } }
+fn low(c: char) -> char { match c { 'а'..='я' | 'a'..='z' => c, 'ё' | 'Ё' => 'е', c if c.is_ascii() => c.to_ascii_lowercase(), 'А'..='Я' => char::from_u32(c as u32 + 32).unwrap_or(c), c => c.to_lowercase().next().unwrap_or(c) } }
+/// The two alphabets first: the table of all the others costs more than the rest of a search.
+fn is_letter(c: char) -> bool { matches!(c, 'а'..='я' | 'a'..='z' | 'А'..='Я' | 'A'..='Z' | '0'..='9' | 'ё' | 'Ё') || !c.is_ascii() && c.is_alphanumeric() }
 /// Words of a text with their places.
-fn tokens(s: &str, mut each: impl FnMut(&str, usize, usize)) {
+fn tokens(s: &str, each: impl FnMut(&str, usize, usize)) { some(s, |_| true, each); }
+/// Only words that begin with a wanted letter are put together. Returns how many there are of all kinds.
+fn some(s: &str, wanted: impl Fn(char) -> bool, mut each: impl FnMut(&str, usize, usize)) -> usize {
     let mut word = String::new();
-    let mut from = 0;
+    let (mut from, mut many, mut inside, mut take) = (0, 0, false, false);
     for (i, c) in s.char_indices() {
-        if c.is_alphanumeric() { if word.is_empty() { from = i; } word.push(low(c)); }
-        else if !word.is_empty() { each(&word, from, i); word.clear(); }
+        if is_letter(c) {
+            let c = low(c);
+            if !inside { inside = true; from = i; many += 1; take = wanted(c); }
+            if take { word.push(c); }
+        } else if inside {
+            inside = false;
+            if take { each(&word, from, i); word.clear(); }
+        }
     }
-    if !word.is_empty() { each(&word, from, s.len()); }
+    if inside && take { each(&word, from, s.len()); }
+    many
 }
 
 struct Term { stem: String, /// The first letters: what does not share them is not stemmed at all.
     head: String, /// The word may be unfinished: the person is still typing it.
-    open: Option<String>, near: Option<Vec<String>> }
+    open: Option<String>, near: Option<FxHashSet<String>> }
 impl Term {
     fn is(&self, w: &str, words: &Words) -> bool {
-        if let Some(near) = &self.near { return near.iter().any(|n| n == w) }
+        if let Some(near) = &self.near { return near.contains(w) }
         if !w.starts_with(&self.head) { return false }
         if w == self.stem || self.open.as_ref().is_some_and(|o| w.starts_with(o.as_str())) { return true }
         let stem = words.stem(w);
@@ -50,7 +61,7 @@ impl Term {
     }
 }
 fn terms(q: &str, words: &Words) -> Vec<Term> {
-    let stop: HashSet<&str> = STOP.split_whitespace().collect();
+    let stop: FxHashSet<&str> = STOP.split_whitespace().collect();
     let mut all = vec![];
     tokens(q, |w, _, to| all.push((w.to_owned(), to == q.len())));
     let real: Vec<_> = all.iter().filter(|(w, _)| !stop.contains(w.as_str())).cloned().collect();
@@ -74,6 +85,13 @@ fn close(a: &str, b: &str) -> bool {
         std::cmp::Ordering::Less => ra == &rb[1..],
         std::cmp::Ordering::Greater => &ra[1..] == rb,
     }
+}
+
+/// The length of a word and the letters in it: one slip changes two of them at most, so most words are passed over without a look.
+struct Sketch { long: usize, letters: u64 }
+impl Sketch {
+    fn new(w: &str) -> Self { let (mut long, mut letters) = (0, 0); for c in w.chars() { long += 1; letters |= 1 << (c as u32 & 63); } Sketch { long, letters } }
+    fn may(&self, other: &Self) -> bool { self.long.abs_diff(other.long) < 2 && (self.letters ^ other.letters).count_ones() < 3 }
 }
 
 /// How often each term stands in one passage, with what the place is worth.
@@ -101,20 +119,19 @@ pub fn search(base: &Base, ask: &Ask) -> Hits {
     // An address, a path or an identifier is looked for as it is written, in the archive too.
     let exact = q.contains("://") || q.contains('/') || !q.contains(' ') && q.chars().any(|c| c.is_ascii_digit()) && q.contains(['-', '_', '.']);
     if terms.is_empty() { return Hits { hits: vec![], total: 0 } }
+    base.texts();
 
     let count = |terms: &[Term]| -> Vec<Counted> {
+        let first: Vec<char> = terms.iter().flat_map(|t| match &t.near { Some(n) => n.iter().filter_map(|w| w.chars().next()).collect(), None => t.head.chars().next().into_iter().collect::<Vec<_>>() }).collect::<FxHashSet<_>>().into_iter().collect();
         base.pages.par_iter().enumerate().filter(|(_, p)| fits(p)).flat_map_iter(|(i, p)| {
             let words = Words::new();
-            let mut known: HashMap<String, u32> = HashMap::new();
+            let mut known: FxHashMap<String, u32> = FxHashMap::default();
             // Which terms a word is; most words of a page stand in it many times.
             let mut add = |text: &str, worth: f64, to: &mut Vec<f64>| -> usize {
-                let mut many = 0;
-                tokens(text, |w, _, _| {
-                    many += 1;
+                some(text, |c| first.contains(&c), |w, _, _| {
                     let bits = match known.get(w) { Some(b) => *b, None => { let b = terms.iter().take(32).enumerate().fold(0u32, |b, (n, t)| if t.is(w, &words) { b | 1 << n } else { b }); known.insert(w.to_owned(), b); b } };
                     if bits > 0 { for (n, x) in to.iter_mut().enumerate().take(32) { if bits & 1 << n > 0 { *x += worth; } } }
-                });
-                many
+                })
             };
             let mut whole = vec![0.0; terms.len()];
             add(&p.title, 5.0, &mut whole);
@@ -123,7 +140,7 @@ pub fn search(base: &Base, ask: &Ask) -> Hits {
             let mut out = vec![];
             for (n, s) in p.sections.iter().enumerate() {
                 let begin = s.start.max(p.body);
-                let text = &p.text[begin..s.end.max(begin)];
+                let text = p.part(begin, s.end);
                 let mut head = vec![0.0; terms.len()];
                 add(&s.heading, 2.0, &mut head);
                 for (k, (from, to)) in passages(text).into_iter().enumerate() {
@@ -143,25 +160,30 @@ pub fn search(base: &Base, ask: &Ask) -> Hits {
     // A word that stands nowhere may be a slip of the finger.
     let lost: Vec<usize> = (0..terms.len()).filter(|n| terms[*n].stem.chars().count() > 3 && counted.iter().all(|c| c.of[*n] == 0.0)).collect();
     if !lost.is_empty() {
-        let mut asked = HashMap::new();
+        let mut asked = FxHashMap::default();
         tokens(q, |w, _, _| { asked.insert(words.stem(w), w.to_owned()); });
         for n in lost {
             let Some(word) = asked.get(&terms[n].stem) else { continue };
-            let near: HashSet<String> = base.pages.par_iter().filter(|p| fits(p)).flat_map_iter(|p| { let mut v = HashSet::new(); tokens(&p.text, |w, _, _| if close(word, w) || close(&terms[n].stem, w) { v.insert(w.to_owned()); }); v }).collect();
-            if !near.is_empty() { terms[n].near = Some(near.into_iter().collect()); }
+            let (whole, stem) = (Sketch::new(word), Sketch::new(&terms[n].stem));
+            let near: FxHashSet<String> = base.pages.par_iter().filter(|p| fits(p)).flat_map_iter(|p| {
+                let mut v = FxHashSet::default();
+                tokens(p.text(), |w, _, _| { let s = Sketch::new(w); if (s.may(&whole) && close(word, w) || s.may(&stem) && close(&terms[n].stem, w)) && !v.contains(w) { v.insert(w.to_owned()); } });
+                v
+            }).collect();
+            if !near.is_empty() { terms[n].near = Some(near); }
         }
         if terms.iter().any(|t| t.near.is_some()) { counted = count(&terms); }
     }
 
     // BM25 over passages; a page is worth its best one and a little of the rest.
     let all = counted.len().max(1) as f64;
-    let every = base.pages.iter().filter(|p| fits(p)).map(|p| p.text.len() / 300 + 1).sum::<usize>().max(counted.len()).max(1) as f64;
+    let every = base.pages.iter().filter(|p| fits(p)).map(|p| p.text().len() / 300 + 1).sum::<usize>().max(counted.len()).max(1) as f64;
     let mean = counted.iter().map(|c| c.long).sum::<f64>() / all;
     let idf: Vec<f64> = (0..terms.len()).map(|n| { let d = counted.iter().filter(|c| c.of[n] > 0.0).count() as f64; (1.0 + (every - d + 0.5) / (d + 0.5)).ln() }).collect();
     let sum: f64 = idf.iter().sum::<f64>().max(1e-9);
     // A word the base does not have at all is no reason to hide what the others find.
     let there: f64 = (0..terms.len()).filter(|n| counted.iter().any(|c| c.of[*n] > 0.0)).map(|n| idf[n]).sum::<f64>().max(1e-9);
-    let mut pages: HashMap<usize, (f64, f64, Place, Vec<bool>)> = HashMap::new();
+    let mut pages: FxHashMap<usize, (f64, f64, Place, Vec<bool>)> = FxHashMap::default();
     for c in &counted {
         let score: f64 = c.of.iter().zip(&idf).map(|(tf, idf)| idf * tf * 2.2 / (tf + 1.2 * (0.35 + 0.65 * c.long / mean.max(1.0)))).sum();
         let have: f64 = c.of.iter().zip(&idf).filter(|(tf, _)| **tf > 0.0).map(|(_, i)| i).sum::<f64>() / sum;
@@ -179,7 +201,7 @@ pub fn search(base: &Base, ask: &Ask) -> Hits {
         let title: String = p.title.chars().map(low).collect();
         let mut score = best + 0.08 * (sum_ - best).min(best * 4.0);
         score *= 0.5 + 0.5 * part;
-        if title == low_q || p.path.to_lowercase() == low_q { score *= 3.0 } else if low_q.contains(' ') && find(&p.text, &low_q).is_some() { score *= 1.4 }
+        if title == low_q || p.path.to_lowercase() == low_q { score *= 3.0 } else if low_q.contains(' ') && have.iter().all(|h| *h) && find(p.text(), &low_q).is_some() { score *= 1.4 }
         if p.aside { score *= 0.6 }
         // The table of contents names everything.
         if base.settings.index.as_ref().map_or("index.md", |x| x.file.as_str()) == p.path { score *= 0.3 }
@@ -189,8 +211,8 @@ pub fn search(base: &Base, ask: &Ask) -> Hits {
         let raw = q.to_lowercase();
         let whole = |i: usize| ask.folder.is_none_or(|f| within(&base.pages[i].path, f));
         let found: Vec<(usize, f64, Place)> = base.pages.par_iter().enumerate().filter(|(i, _)| whole(*i)).filter_map(|(i, p)| {
-            if p.path.to_lowercase().contains(&raw) || crate::base::stem(&p.path).to_lowercase() == raw { return Some((i, 2e6, (0, p.body, p.text.len()))) }
-            let at = find(&p.text, &low_q)?;
+            if p.path.to_lowercase().contains(&raw) || crate::base::stem(&p.path).to_lowercase() == raw { return Some((i, 2e6, (0, p.body, p.text().len()))) }
+            let at = find(p.text(), &low_q)?;
             Some((i, if at < p.body.max(400) { 1.5e6 } else { 1e6 }, { let n = p.sections.iter().rposition(|s| s.start <= at).unwrap_or(0); (n, p.sections[n].start, p.sections[n].end) }))
         }).collect();
         if !found.is_empty() { ranked = found; }
@@ -219,11 +241,11 @@ fn passage(p: &Page, s: &Section, (from, to): (usize, usize), terms: &[Term], wo
     };
     let mut best: Option<(usize, usize, &str)> = None;
     let start = from.max(p.body);
-    for (n, line) in p.text[start..to.max(start)].lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+    for (n, line) in p.part(start, to).lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
         let worth = look(line).1 * 4 + usize::from(!line.starts_with('#'));
         if best.is_none_or(|b| worth > b.0) { best = Some((worth, n, line)); }
     }
-    let first = p.text[..start].matches('\n').count() + 1;
+    let first = p.part(0, start).matches('\n').count() + 1;
     let Some((_, n, raw)) = best else { return (s.heading.clone(), s.line, vec![(p.lead.chars().take(200).collect(), false)]) };
     // An address may stand only in the part a reader does not see.
     let clean = plain(raw);
