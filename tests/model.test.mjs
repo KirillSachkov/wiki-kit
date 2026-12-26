@@ -85,3 +85,14 @@ test('addresses in a page', () => {
   assert.equal(target('none:'), null);
   assert.deepEqual([lineAt('a\nbc\nd', 2), lineAt('a\nbc\nd', 3), lineAt('a', 5)], [[2, 4], [5, 6], null]);
 });
+test('a dot stays in sight when the map grows small', () => {
+  const c = new Camera();
+  c.size(400, 800);
+  c.keep({ x: 0, y: 300 });
+  assert.deepEqual([c.x, c.y], [0, 0]);
+  c.size(400, 400);
+  c.keep({ x: 0, y: 300 });
+  assert.deepEqual(c.screen(0, 300), [200, 350]);
+  c.keep({ x: -900, y: 300 });
+  assert.deepEqual(c.screen(-900, 300), [50, 350]);
+});

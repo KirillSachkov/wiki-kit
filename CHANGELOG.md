@@ -4,6 +4,8 @@ English · [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+- The graph in Herdr opens in the right panel, and a button spreads it over the whole window. A page stands under the map, or beside it in a wide panel; after the whole window the tab goes on with the same page.
+
 ## [0.3.0] - 2026-12-26
 
 - The skill works without the program too: `files.md` says how to make a base, find a page and keep the contents with plain files.

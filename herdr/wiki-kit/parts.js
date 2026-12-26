@@ -3,7 +3,7 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { settings, shared } from 'herdr';
 
-const OURS = ['book', 'graph', 'open', 'globe', 'comet'];
+const OURS = ['book', 'graph', 'open', 'globe', 'comet', 'expand'];
 export const FONT = () => shared('kit.font')?.ui ?? 'Geist';
 export const zoom = () => settings()?.zoom || 1;
 // Where the pointer is in the element that heard of it, in the pixels we write.

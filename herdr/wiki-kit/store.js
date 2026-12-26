@@ -8,8 +8,8 @@ export const SELF = 'wiki-kit';
 const TURN = 'wiki-kit.turn';
 
 // m: the base as model() makes it. none: no base is connected. graph: places of the pages, for the shape of m. scene: the picture of them (map.js).
-// pages: those read since the base last changed.
-export const store = { m: null, none: false, gone: null, bases: [], version: '', error: null, stamp: null, graph: null, scene: null, pages: new Map(), asked: 0 };
+// pages: those read since the base last changed. left: { path } that was read on the graph over the window when it was closed.
+export const store = { m: null, none: false, gone: null, bases: [], version: '', error: null, stamp: null, graph: null, scene: null, pages: new Map(), asked: 0, left: null };
 let turn = 0;
 export const turned = () => setShared(TURN, ++turn);
 export const watch = () => shared(TURN);

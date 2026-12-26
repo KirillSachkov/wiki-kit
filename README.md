@@ -45,7 +45,7 @@ Then, as you like: `wiki-kit skill` for your agents, `wiki-kit herdr` for the ta
 
 ![The base in the browser](docs/images/web.en.png)
 
-**In Herdr:** `wiki-kit herdr` puts a “Knowledge” tab beside Files and Changes, ⌘⇧K (Alt+Shift+K on Linux and Windows). It holds the pages, what has changed lately, what is broken and the graph in a window of its own. A page goes to the chat with one press. `wiki-kit herdr off` takes the tab away.
+**In Herdr:** `wiki-kit herdr` puts a “Knowledge” tab beside Files and Changes, ⌘⇧K (Alt+Shift+K on Linux and Windows). It holds the pages, what has changed lately, what is broken and the graph: a pressed dot opens its page under the map, or beside it when the panel is wide, and one button spreads the graph over the whole window. A page goes to the chat with one press. `wiki-kit herdr off` takes the tab away.
 
 ![The tab in Herdr](docs/images/tab.png)
 

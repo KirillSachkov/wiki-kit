@@ -2,11 +2,12 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex, v_virtual_list, Input, InputState, ScrollHandle, Scrollbar } from 'gpui-base';
 import { checking, layout, nextCommand, pickFolder, run, theme, window } from 'herdr';
+import { Graph } from './graph.js';
 import { prepare } from './map.js';
 import { ago, newest, recent, rows, tree } from './model.js';
 import { bones, button, caption, dot, empty, FONT, icon, iconButton, row, tab } from './parts.js';
 import { Reader } from './reader.js';
-import { act, ask, browse, color, keepFresh, look, SELF, showGraph, store, turned, watch } from './store.js';
+import { act, ask, browse, color, keepFresh, look, SELF, store, turned, watch } from './store.js';
 import { agoText, L, linksText, pagesText } from './words.js';
 
 // Rows of a list drawn before the person asks for more.
@@ -24,7 +25,10 @@ export class Panel {
     this.search = InputState.new({ placeholder: L('Search the base', 'Поиск по базе') });
     this.finds = newest(words => this.find(words));
     this.search.on('change', () => this.finds(this.search.value().trim()));
-    this.reader = new Reader(cx, { graph: path => showGraph(path) });
+    this.reader = new Reader(cx, { graph: path => this.map(path) });
+    // charted: the graph is what the tab shows.
+    this.charted = false;
+    this.graph = new Graph(cx, { leave: () => (this.charted = false) });
     if (checking()) return;
     cx.spawn(() => look());
     keepFresh(cx, shown);
@@ -32,13 +36,18 @@ export class Panel {
       for (;;) {
         const c = await nextCommand();
         if (c === 'close') run('layout.hide', { id: 'panel' });
-        if (c === 'find') {
+        if (c === 'find' && this.charted) this.graph.search.focus();
+        else if (c === 'find') {
           this.reader.close();
           this.search.focus();
           cx.notify();
         }
       }
     });
+  }
+  map(page) {
+    this.charted = true;
+    this.graph.show(page);
   }
   top() {
     this.limit = PAGE;
@@ -63,7 +72,7 @@ export class Panel {
     this.cx.notify();
   }
 
-  draw() {
+  draw(cx) {
     watch();
     const t = theme();
     const { m } = store;
@@ -87,6 +96,7 @@ export class Panel {
       cx.stop_propagation();
       cx.notify();
     });
+    if (m && this.charted) return this.graph.draw(cx);
     if (m && this.reader.at) return el.child(this.reader.draw(t));
     return el.child(this.head(t, m)).children(this.menu ? [this.bases(t)] : []).children(m ? [this.field(t), this.found ? div().h(1).flex_none().bg(t.border) : this.tabs(t, m)] : []).child(this.body(t, m)).children(m ? [this.foot(t, m)] : []);
   }
@@ -98,7 +108,7 @@ export class Panel {
         cx.notify();
       })).child(icon('book', 16)).child(div().min_w(0).truncate().text_size(14).font_semibold().child(m?.base.title ?? L('Knowledge base', 'База знаний'))).children(many ? [icon('chevron-down', 12, t.dim)] : []))
       .child(div().flex_1())
-      .children(m ? [iconButton(t, 'wk-graph', 'graph', L('The graph of links', 'Граф связей'), () => showGraph(), { size: 16 }), iconButton(t, 'wk-browser', 'globe', L('Open in the browser', 'Открыть в браузере'), () => browse())] : []);
+      .children(m ? [iconButton(t, 'wk-graph', 'graph', L('The graph of links', 'Граф связей'), () => this.map(), { size: 16 }), iconButton(t, 'wk-browser', 'globe', L('Open in the browser', 'Открыть в браузере'), () => browse())] : []);
   }
   connect() {
     this.menu = false;

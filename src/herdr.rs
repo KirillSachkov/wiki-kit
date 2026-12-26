@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 
 pub const MOD: &str = "wiki-kit";
 macro_rules! ours { ($($f:literal),*) => { [$(($f, include_str!(concat!("../herdr/wiki-kit/", $f)))),*] }; }
-const FILES: [(&str, &str); 15] = ours!["mod.json", "main.js", "panel.js", "window.js", "reader.js", "map.js", "parts.js", "store.js", "model.js", "words.js", "book.svg", "graph.svg", "comet.svg", "open.svg", "globe.svg"];
+const FILES: [(&str, &str); 16] = ours!["mod.json", "main.js", "panel.js", "graph.js", "reader.js", "map.js", "parts.js", "store.js", "model.js", "words.js", "book.svg", "graph.svg", "comet.svg", "open.svg", "globe.svg", "expand.svg"];
 
 #[derive(PartialEq, Clone, Copy, Debug)]
 pub enum State { /// There is no herdr-kit on this computer.

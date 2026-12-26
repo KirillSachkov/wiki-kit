@@ -201,6 +201,8 @@ export class Map_ {
     const c = this.camera;
     const el = div().id('wk-map').relative().size_full().overflow_hidden().cursor_pointer().on_size_change((s, cx) => {
       c.size(s.width / zoom(), s.height / zoom());
+      // A page opened beside the map takes room from it: its dot stays in sight.
+      if (this.made?.on[this.chosen]) c.keep(this.made.list[this.chosen]);
       cx.notify();
     });
     if (!g || !c.w) return el;

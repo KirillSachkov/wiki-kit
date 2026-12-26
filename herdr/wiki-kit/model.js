@@ -128,6 +128,13 @@ export class Camera {
   world(sx, sy) {
     return [(sx - this.w / 2) / this.k + this.x, (sy - this.h / 2) / this.k + this.y];
   }
+  // The smallest move that brings a dot away from the edge.
+  keep({ x, y }, edge = 50) {
+    const [sx, sy] = this.screen(x, y);
+    const off = (at, size) => (at < edge ? at - edge : at > size - edge ? at - size + edge : 0);
+    this.x += off(sx, this.w) / this.k;
+    this.y += off(sy, this.h) / this.k;
+  }
   pan(dx, dy) {
     this.x -= dx / this.k;
     this.y -= dy / this.k;

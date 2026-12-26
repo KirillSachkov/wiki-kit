@@ -91,7 +91,8 @@ export class Reader {
     if (!list.length) return [];
     return [caption(t, `${title} · ${list.length}`), ...list.slice(0, LINKS).map((x, i) => row(t, `wk-${id}-${i}`, { mark: dot(color(t, x.group)), name: x.title, sub: x.words || x.path, press: () => this.open({ path: x.path, line: id === 'in' ? x.line : null }) }))];
   }
-  draw(t, { close = null } = {}) {
+  // close: takes the graph over the whole window away. shut: the page stands beside the graph and can be put away.
+  draw(t, { close = null, shut = false } = {}) {
     if (this.stamp !== store.stamp && this.at && store.m) this.load(false);
     const p = this.page;
     const head = h_flex().h(44).flex_none().pl(8).pr(8).gap(2).items_center().border_b(1).border_color(t.border)
@@ -109,7 +110,7 @@ export class Reader {
         }),
         iconButton(t, 'wk-web', 'globe', L('Open in the browser', 'Открыть в браузере'), () => browse(p.path)),
       ] : [])
-      .children(close ? [iconButton(t, 'wk-close', 'x', L('Close the page', 'Закрыть страницу'), () => this.close())] : []);
+      .children(shut ? [iconButton(t, 'wk-close', 'x', L('Close the page', 'Закрыть страницу'), () => this.close())] : []);
     let body;
     if (this.error) body = [empty(t, this.error)];
     // A page comes in a moment; a sign of waiting would only flash.
