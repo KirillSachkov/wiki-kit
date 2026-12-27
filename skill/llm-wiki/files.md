@@ -4,7 +4,7 @@ Everything in the skill holds; these stand in place of its commands. BASE is the
 
 ## Find the base
 
-The person's instructions name it (`AGENTS.md`, `CLAUDE.md`, global ones too). When they do not, ask which folder holds their notes, or where to make an empty one. Then add one line to their global instructions, with their yes: “My knowledge base is in BASE. Before advising me, for my addresses and to write something down, use the skill `llm-wiki`.” Without that line the next chat does not find the base.
+The person's instructions name it (`AGENTS.md`, `CLAUDE.md`, global ones too). When they do not, ask which folder holds their notes, or where to make an empty one. Then [lead their agents to it](setup.md#lead-the-agents-to-it): without that the next chat does not find the base.
 
 ## Make an empty one
 

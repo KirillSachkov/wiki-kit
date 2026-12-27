@@ -1,8 +1,17 @@
 # Connecting and keeping a base
 
+Setting up is done when a new chat in another project says where the base is and when it opens it.
+
+## Choose
+
+Ask once, with your advice: the skill alone, or the skill and the program `wiki-kit`. Say what differs:
+
+- **The skill alone** is enough to begin. You keep the base with ordinary commands, the person opens the pages in any editor. Work by [files.md](files.md), then [lead the agents to it](#lead-the-agents-to-it).
+- **The program** works on the same files and adds a quick search by the forms of words, a check of every link, a table of contents that writes itself, the pages and their graph in the browser. Advise it when there are many pages or the person wants to look at the base themselves. It can come any day, the pages stay as they are.
+
 ## Install the program
 
-The person may do without it: [files.md](files.md). The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md. It puts one file, `wiki-kit`, into the person's folder of programs and touches nothing else. Done when `wiki-kit version` answers.
+The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md. It puts one file, `wiki-kit`, into the person's folder of programs and touches nothing else. Done when `wiki-kit version` answers.
 
 ## Connect
 
@@ -14,6 +23,18 @@ Ask the person one question: which folder holds their notes, or should an empty 
 Then `wiki-kit check`, and tell the person the numbers and what is broken. Repair only what they agree to.
 
 For a base without `RULES.md`, offer one: read its folders, write a table “it is – goes to” from what is already there, how to save (Git or not), the language of the pages. Show it before you write.
+
+## Lead the agents to it
+
+A new chat finds the base through the instructions the person's agents read in every project: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or the one file these lead to. Add a section there. By default it says:
+
+- the full path of the base, and that it is kept by the skill `llm-wiki`;
+- open it before advising or choosing for me; for an address, a person or a document the project does not have; before and after research;
+- save the conclusions of research yourself;
+- offer to record my decision and wait for my yes; record the rest when I ask;
+- what concerns one project goes into that project.
+
+Write it in the language of that file, a line for each rule, without retelling the skill; by the skill `writing-for-agents`, when they have it. Correct an older rule that says otherwise. Show the exact text, ask what they want different, and write after their yes.
 
 ## wiki.json
 

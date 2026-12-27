@@ -2,6 +2,11 @@
 
 English · [Русский](CHANGELOG.ru.md)
 
+## [0.4.1] - 2026-12-27
+
+- Setting up asks what you want: the skill alone, which is enough to begin, or the skill with the program, and says what differs.
+- The agent puts a short section about the base into your general instructions, in the language of that file: where the base is, when to open it, what to save and what to ask. You see the text first.
+
 ## [0.4.0] - 2026-12-26
 
 - The skill asks the board of tasks (`task-kit`), when there is one, for ideas and tasks on the topic, and leaves ideas to it.
@@ -46,7 +51,8 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.0...v0.2.1
