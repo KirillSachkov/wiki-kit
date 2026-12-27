@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-description: The person's knowledge base, one folder of linked Markdown pages – who they are, decisions with reasons, documents and details, addresses, notes, research by topic. Use before advising or choosing for them; for an address, a document or their details («дай мои реквизиты», “where is the contract”); before and after research or the analysis of a video or article; to record something or keep a file («запиши», «зафиксируй», «сохрани в базу», “write this down”); when a discussion ends in a decision worth keeping; to check, tidy, connect, open or show the base («открой базу знаний», «покажи граф», “set up a knowledge base”).
+description: The person's knowledge base, one folder of linked Markdown pages – who they are, decisions with reasons, documents and details, addresses, notes, research by topic. Use before advising or choosing for them; for an address, a document or their details («дай мои реквизиты», “where is the contract”); before and after research or the analysis of a video or article; to record something or keep a file («запиши», «зафиксируй», «сохрани в базу», “write this down”); when a discussion ends in their decision about their life, work or money; to check, tidy, connect, open or show the base («открой базу знаний», «покажи граф», “set up a knowledge base”).
 ---
 
 # Knowledge base
@@ -23,7 +23,9 @@ No base yet, or the person asks to install, connect or change it → [setup.md](
 
 ## Record
 
-They ask → write at once. They decide or conclude something they will need again → end your answer with one line that offers the record, word for word, and write after their yes. Silence means no; ask once.
+**The base holds what the person knows and chose, not how agents work.** A rule for agents, a skill, a workflow, how a project is built or run: write it into the instructions of that project, or into the general ones when it holds everywhere, as part of the task. The base gets neither the record nor an offer of one.
+
+For the rest: they ask → write at once. They decide or conclude something they will need again → end your answer with one line that offers the record, word for word, and write after their yes. Silence means no; ask once.
 
 1. **What**: what the person said or confirmed. Of a password or key, only where it is stored.
 2. **Where**: by the rules of the base, one record in one place. What serves one project goes to that project. Of mixed notes each point goes its own way.
@@ -55,7 +57,7 @@ One fact looked up on the way stays out, research for a single project goes to t
 When the person asks. When the check says it is time, offer it in one line after their task.
 
 1. Take what the check names, then read the pages of decisions, notes and topics.
-2. List what is outdated, said twice, lost its reason or belongs to one project, each with a proposal: fix, move, delete, leave.
+2. List what is outdated, said twice, lost its reason, belongs to one project or says how agents work, each with a proposal: fix, move, delete, leave.
 3. Edit what they confirm, and put today's date into `reviewed` in `wiki.json`.
 
 ## Commands

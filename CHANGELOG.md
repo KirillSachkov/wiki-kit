@@ -2,6 +2,10 @@
 
 English · [Русский](CHANGELOG.ru.md)
 
+## [0.5.1] - 2026-12-27
+
+- How agents work – rules, skills, workflow, how a project is run – no longer goes into the base. The agent writes it into the instructions of the project or the general ones and does not offer to record it. The rules of a new base and the section that setting up adds to the general instructions say the same.
+
 ## [0.5.0] - 2026-12-27
 
 - The skill `llm-wiki` is a third shorter and says one thing in one place: the order of steps, while your `RULES.md` says what lies where. The commands stand in one table, with and without the program.
