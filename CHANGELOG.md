@@ -2,6 +2,13 @@
 
 English · [Русский](CHANGELOG.ru.md)
 
+## [0.5.0] - 2026-12-27
+
+- The skill `llm-wiki` is a third shorter and says one thing in one place: the order of steps, while your `RULES.md` says what lies where. The commands stand in one table, with and without the program.
+- It names no other skill. Where ideas go is a line of your rules: by default a file each in `ideas/`.
+- Setting up is one message with proposals – folder, program, Git – and one answer.
+- The skill in Russian, for people: [docs/llm-wiki.ru.md](docs/llm-wiki.ru.md).
+
 ## [0.4.1] - 2026-12-27
 
 - Setting up asks what you want: the skill alone, which is enough to begin, or the skill with the program, and says what differs.
@@ -51,7 +58,8 @@ The first version.
 - The Knowledge tab in Herdr with the graph in a window: `wiki-kit herdr`.
 - The skill `llm-wiki` for agents: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0

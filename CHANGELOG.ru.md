@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · Русский
 
+## [0.5.0] - 2026-12-27
+
+- Скилл `llm-wiki` стал на треть короче и говорит каждую вещь один раз: он знает порядок действий, а что где лежит – твой `RULES.md`. Команды собраны в одну таблицу, с программой и без неё.
+- Других скиллов он не называет. Куда идут идеи – строка твоих правил, по умолчанию каждая лежит своим файлом в `ideas/`.
+- Настройка – одно сообщение с предложениями (папка, программа, Git) и один ответ.
+- Скилл по-русски, для людей: [docs/llm-wiki.ru.md](docs/llm-wiki.ru.md).
+
 ## [0.4.1] - 2026-12-27
 
 - При настройке агент спрашивает, что нужно: только скилл, для начала его хватает, или скилл с программой, и говорит, в чём разница.
@@ -51,7 +58,8 @@
 - Вкладка «Знания» в Herdr с графом в отдельном окне: `wiki-kit herdr`.
 - Скилл `llm-wiki` для агентов: `wiki-kit skill`.
 
-[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/KirillSachkov/wiki-kit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/KirillSachkov/wiki-kit/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KirillSachkov/wiki-kit/compare/v0.2.1...v0.3.0

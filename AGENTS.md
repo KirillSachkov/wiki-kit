@@ -16,7 +16,7 @@ This repository is public. Code, tests, pictures and commits use invented names:
 | The page in the browser, its key | `src/web.rs`, `web/` |
 | The tab in Herdr | `src/herdr.rs`, `herdr/wiki-kit/`; the contract is “Tabs of other mods” in the `docs/architecture.md` of [herdr-kit](https://github.com/KirillSachkov/herdr-kit) |
 | Installing, updating, the skill | `src/life.rs`, `install.sh`, `install.ps1` |
-| What agents are told | `skill/llm-wiki/`, with the `writing-for-agents` skill |
+| What agents are told | `skill/llm-wiki/`, with the `writing-for-agents` skill; in Russian for people `docs/llm-wiki.ru.md`, changed in the same commit |
 | Why it is so | [docs/decisions.md](docs/decisions.md) |
 
 ## Rules

@@ -273,7 +273,7 @@ fn the_skill_of_somebody_else_stays() {
     h.ok(&["uninstall"]);
     assert_eq!(h.read(".claude/skills/llm-wiki/SKILL.md"), "mine\n");
     // The same text from a skill library: said so, and left to it.
-    for d in [".agents", ".claude"] { for f in ["SKILL.md", "setup.md", "documents.md", "files.md"] { h.write(&format!("{d}/skills/llm-wiki/{f}"), &fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/llm-wiki").join(f)).unwrap()); } }
+    for d in [".agents", ".claude"] { for f in ["SKILL.md", "setup.md", "documents.md"] { h.write(&format!("{d}/skills/llm-wiki/{f}"), &fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/llm-wiki").join(f)).unwrap()); } }
     assert!(h.ok(&["skill"]).contains("already have this skill"));
     assert!(h.fails(&["skill", "off"]).contains("stays"));
 }
@@ -285,17 +285,18 @@ fn a_skill_from_before_a_new_file_is_still_ours() {
     // What an earlier version left: fewer files, other words, and its own mark in the settings.
     let old = "the skill of an earlier version\n";
     let mut mark = 0xcbf2_9ce4_8422_2325u64;
-    for b in old.bytes().chain([0]) { mark = (mark ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3); }
+    // And one more file, which is no longer part of it.
+    for b in old.bytes().chain([0]).chain(old.bytes()).chain([0]) { mark = (mark ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3); }
     for d in [".agents", ".claude"] {
         fs::remove_dir_all(h.at(&format!("{d}/skills/llm-wiki"))).unwrap();
-        h.write(&format!("{d}/skills/llm-wiki/SKILL.md"), old);
+        for f in ["SKILL.md", "files.md"] { h.write(&format!("{d}/skills/llm-wiki/{f}"), old); }
     }
     let settings = fs::read_dir(h.at("config")).unwrap().map(|e| e.unwrap().path()).find(|p| fs::read_to_string(p).unwrap().contains("\"skill\"")).unwrap();
     let mut s: serde_json::Value = serde_json::from_str(&fs::read_to_string(&settings).unwrap()).unwrap();
     s["skill"] = format!("{mark:016x}").into();
     fs::write(&settings, s.to_string()).unwrap();
     h.ok(&["skill"]);
-    assert!(h.at(".claude/skills/llm-wiki/documents.md").is_file() && h.read(".agents/skills/llm-wiki/SKILL.md").contains("name: llm-wiki"));
+    assert!(h.at(".claude/skills/llm-wiki/documents.md").is_file() && !h.at(".claude/skills/llm-wiki/files.md").exists() && h.read(".agents/skills/llm-wiki/SKILL.md").contains("name: llm-wiki"));
 }
 
 #[test]

@@ -11,6 +11,7 @@ English · [Русский](decisions.ru.md)
 - **No archive on the graph (26.12.2026).** What is kept aside may be most of a base and hides the pages that are read. The owner found it superfluous, a switch for it too.
 - **The tab belongs to this program (26.12.2026).** herdr-kit knows nothing of it beyond the common rules for tabs of other mods.
 - **One skill (26.12.2026).** Reading, recording, research and opening the base are one skill, `llm-wiki`: they share the base and its rules, and a second description would take context in every chat. What a person wants otherwise is in the `RULES.md` of the base.
+- **The skill names no other skill (27.12.2026).** It sent ideas to a board of tasks when there was one, and somebody without the board read rules about nothing. What belongs where when a person has more than a base stands in their own rules.
 - **The skill does without the program (26.12.2026).** A base is plain files, so a person may start with the skill alone and take the program when searching by hand gets slow.
 - **The page in the browser is local (26.12.2026).** It answers only this computer and needs a key. Reaching a base from a phone needs a decision about who may enter.
 - **No search by meaning (26.12.2026).** Word forms and slips are enough so far; a model would cost a download and time at each start.

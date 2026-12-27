@@ -1,40 +1,41 @@
-# Connecting and keeping a base
+# Setting up a base
 
-Setting up is done when a new chat in another project says where the base is and when it opens it.
+Done when a new chat in another project says where the base is and when it opens it.
 
-## Choose
+## 1. Choose
 
-Ask once, with your advice: the skill alone, or the skill and the program `wiki-kit`. Say what differs:
+One message with your advice, one answer from the person.
 
-- **The skill alone** is enough to begin. You keep the base with ordinary commands, the person opens the pages in any editor. Work by [files.md](files.md), then [lead the agents to it](#lead-the-agents-to-it).
-- **The program** works on the same files and adds a quick search by the forms of words, a check of every link, a table of contents that writes itself, the pages and their graph in the browser. Advise it when there are many pages or the person wants to look at the base themselves. It can come any day, the pages stay as they are.
+| Choice | Propose | Or |
+| --- | --- | --- |
+| Which folder | The one that holds their notes already, a vault of Obsidian too: nothing in it changes | An empty one, where they say |
+| The program `wiki-kit` | The skill alone, to begin: any editor opens the pages | With the program: a quick search by the forms of words, a check of every link, a table of contents that writes itself, the pages and their graph in the browser. For many pages, or to look at the base themselves. It can come any day, the pages stay as they are |
+| Git | A private repository: a history of changes and a copy elsewhere | A plain folder |
 
-## Install the program
+## 2. The folder and its rules
 
-The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md. It puts one file, `wiki-kit`, into the person's folder of programs and touches nothing else. Done when `wiki-kit version` answers.
+`RULES.md` in the folder says what lies where and how to save. The person may change any line of it.
 
-## Connect
+- **They have notes.** Read the folders, write the table “it is – goes to” from what is there, how to save, the language of the pages. Show it before you write.
+- **An empty base.** With the program `wiki-kit new FOLDER` makes it. Without it: `RULES.md` from [this text](https://github.com/KirillSachkov/wiki-kit/blob/main/skill/start/RULES.md) or [the Russian one](https://github.com/KirillSachkov/wiki-kit/blob/main/skill/start/RULES.ru.md), with “correct `index.md`, check the links you touched” in place of the commands in its last line; `decisions.md`, `notes.md`, `places.md`, each with a heading and a sentence on what it is for; `index.md` with one line a page, `- [Name](path.md) – what is inside`. Other pages appear with their first record.
 
-Ask the person one question: which folder holds their notes, or should an empty base be made, and where?
+## 3. The program, when they want it
 
-- A folder with Markdown files, a vault of Obsidian too: `wiki-kit add <folder>`. Nothing in it changes.
-- None yet: `wiki-kit new <folder>` makes pages for decisions, notes and places, `RULES.md` and `wiki.json`; an idea gets its own file in `ideas/`.
+The install line is in https://github.com/KirillSachkov/wiki-kit/blob/main/INSTALL.md: one file in the person's folder of programs. Then `wiki-kit add FOLDER` and `wiki-kit check`: tell the numbers and what is broken, repair what they agree to.
 
-Then `wiki-kit check`, and tell the person the numbers and what is broken. Repair only what they agree to.
+## 4. Lead the agents to it
 
-For a base without `RULES.md`, offer one: read its folders, write a table “it is – goes to” from what is already there, how to save (Git or not), the language of the pages. Show it before you write.
+A new chat finds the base through the instructions the person's agents read in every project: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or the one file these lead to. Add a short section there, a line for each rule, in the language of that file:
 
-## Lead the agents to it
-
-A new chat finds the base through the instructions the person's agents read in every project: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or the one file these lead to. Add a section there. By default it says:
-
-- the full path of the base, and that it is kept by the skill `llm-wiki`;
+- the full path of the base, kept by the skill `llm-wiki`;
 - open it before advising or choosing for me; for an address, a person or a document the project does not have; before and after research;
 - save the conclusions of research yourself;
 - offer to record my decision and wait for my yes; record the rest when I ask;
 - what concerns one project goes into that project.
 
-Write it in the language of that file, a line for each rule, without retelling the skill; by the skill `writing-for-agents`, when they have it. Correct an older rule that says otherwise. Show the exact text, ask what they want different, and write after their yes.
+Correct an older rule that says otherwise. Show the exact text, ask what they want different, write after their yes.
+
+The skill for all agents of this computer: `wiki-kit skill`, or the library that keeps their skills.
 
 ## wiki.json
 
@@ -63,11 +64,11 @@ Lies in the folder of the base; every line may be left out.
 | `fresh` | After how many days the date in the first paragraph is old |
 | `reviewed`, `review` | When the person last went through the base, and how often to |
 
-## Update, remove
+## Change, update, remove
 
+- Another order: edit `RULES.md`, the next chat works by it.
 - The tab in Herdr: `wiki-kit herdr`, away with `wiki-kit herdr off`.
 - `wiki-kit upgrade` updates the program, the tab in Herdr and the skill.
 - `wiki-kit uninstall` removes the program, its settings, tab and skill. The pages stay.
-- The skill: `wiki-kit skill` puts it for Claude Code, Codex and other agents of this computer. When a skill library manages their skills (`skl`), add it there instead: `skl get KirillSachkov/wiki-kit@llm-wiki`.
 
 The window does not open or shows an old page: `wiki-kit stop`, then `wiki-kit open`.
