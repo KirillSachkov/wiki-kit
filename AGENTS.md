@@ -2,7 +2,7 @@
 
 A knowledge base of plain Markdown files: the program `wiki-kit` in Rust, a tab for Herdr in JavaScript, a page for the browser, and the skill `llm-wiki` for agents. The pages themselves belong to the person and lie elsewhere.
 
-This repository is public. Code, tests, pictures and commits use invented names: `shop`, `site`. Commits and issues are in Russian, everything for agents in English.
+This repository is public. Code, tests, pictures and commits use invented names: `shop`, `site`. Commits and issues are in Russian, everything for agents in English. Tasks and ideas are Issues, their labels and rules: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
 ## Where things are
 
