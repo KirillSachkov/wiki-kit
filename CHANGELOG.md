@@ -2,6 +2,10 @@
 
 English · [Русский](CHANGELOG.ru.md)
 
+## [0.5.2] - 2026-12-27
+
+- The skill `llm-wiki` answers for the base alone. It knows what belongs there and no longer says where the rest should go, neither in the rules of a new base nor in the section for the general instructions.
+
 ## [0.5.1] - 2026-12-27
 
 - How agents work – rules, skills, workflow, how a project is run – no longer goes into the base. The agent writes it into the instructions of the project or the general ones and does not offer to record it. The rules of a new base and the section that setting up adds to the general instructions say the same.

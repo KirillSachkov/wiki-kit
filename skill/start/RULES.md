@@ -13,6 +13,5 @@ For agents: read before you write here. The person may change any line.
 | Raw material that is costly to get again | `raw/`, linked from the page of the topic |
 
 - Write in the language of the person, in short sentences, in their words.
-- What affects one project goes to that project, not here.
-- How agents work – rules, skills, workflow, how a project is run – goes into the instructions agents read, `AGENTS.md` of the project or the general one. It is not recorded here and not offered.
+- What serves one project, and how agents and projects work, is not recorded here and not offered.
 - After an edit: `wiki-kit index`, then `wiki-kit check`. When the folder is in Git, commit only your files.

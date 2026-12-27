@@ -31,8 +31,7 @@ A new chat finds the base through the instructions the person's agents read in e
 - open it before advising or choosing for me; for an address, a person or a document the project does not have; before and after research;
 - save the conclusions of research yourself;
 - offer to record my decision about my life, work or money and wait for my yes; record the rest when I ask;
-- how agents work and how a project is run goes into instructions like this file or the project's own, never into the base and without an offer;
-- what concerns one project goes into that project.
+- what serves one project, and how agents and projects work, stays out of the base, without an offer.
 
 Correct an older rule that says otherwise. Show the exact text, ask what they want different, write after their yes.
 
