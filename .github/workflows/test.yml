@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # GitHub often has no free Mac: a push to main goes without, a pull request and a release don't.
-        os: ${{ fromJSON(github.event_name == 'push' && github.ref_type == 'branch' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # No Mac here: GitHub often has none free and a release waited for it. The same tests run on a Mac before the push and the tag, docs/decisions.md.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     defaults:

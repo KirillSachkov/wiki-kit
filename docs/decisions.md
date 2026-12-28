@@ -16,3 +16,4 @@ English · [Русский](decisions.ru.md)
 - **The skill does without the program (26.12.2026).** A base is plain files, so a person may start with the skill alone and take the program when searching by hand gets slow.
 - **The page in the browser is local (26.12.2026).** It answers only this computer and needs a key. Reaching a base from a phone needs a decision about who may enter.
 - **No search by meaning (26.12.2026).** Word forms and slips are enough so far; a model would cost a download and time at each start.
+- **GitHub tests on Linux and Windows, macOS is tested on a Mac before the tag (28.12.2026).** A release needed three Macs of GitHub, and the jobs of a minute started 69 to 88 minutes late. Linux covers nearly the same code. The two archives for macOS are still built on a Mac of GitHub, in one job, so a release waits for one at most.
