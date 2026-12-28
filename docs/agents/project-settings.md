@@ -4,6 +4,8 @@ The `pipeline` skill holds the order of work. Here is what this project decides.
 
 | Question | Here |
 | --- | --- |
+| Merge | Waits for the owner's «вливай» |
+| After the merge | [Release](#release) at once |
 | Delivery | Main: a task branch, then `git push origin HEAD:main` as a fast-forward. What a person will notice gets a line under `## [Unreleased]` at the top of `CHANGELOG.md` and `CHANGELOG.ru.md` in the same change; add the heading when the last release took it |
 | Workplace | `git fetch origin && git worktree add -b task/<task> ~/Worktrees/wiki-kit/<task> origin/main`, run in the main checkout, the first line of `git worktree list` |
 | Checks | `node --test tests/*.test.mjs && cargo test --release --locked && cargo clippy --release --locked --all-targets -- -D warnings && shellcheck install.sh .github/pack.sh bench/bench`: under a minute from a clean checkout |
@@ -16,7 +18,7 @@ The `pipeline` skill holds the order of work. Here is what this project decides.
 
 Always full here, besides the common list:
 
-- `install.sh`, `install.ps1`, `INSTALL.md`, `skill/llm-wiki/`: people, their agents, `wiki-kit upgrade` and `skl get` read them from `main`, so the push already brings them to people. The assignment covers it; the tag stays the owner's word;
+- `install.sh`, `install.ps1`, `INSTALL.md`, `skill/llm-wiki/`: people, their agents, `wiki-kit upgrade` and `skl get` read them from `main`, so the push already brings them to people. The permission to merge covers it and the tag;
 - `src/life.rs`, `src/herdr.rs`: they write and delete files in a person's home;
 - whatever writes into a base: the table of contents, `new`;
 - the key and the host check of the page in `src/web.rs`, and which files of a base it gives out.
