@@ -8,7 +8,7 @@ This repository is public. Code, tests, pictures and commits use invented names:
 
 | Task | Start here |
 | --- | --- |
-| Build, fix or change anything, merge, release | The `pipeline` skill with [the settings](docs/agents/project-settings.md) |
+| Build, fix or change anything, merge, release | The `pipeline` skill with [the settings](docs/agents/project-settings.md), both and the Issue read again after a compaction |
 | Discuss or plan a change | [Decisions and words](docs/agents/domain.md) |
 | Record a task or an idea, take the next one | [Issue tracker](docs/agents/issue-tracker.md). A skill names a label such as `ready-for-agent` → [its label here](docs/agents/triage-labels.md) |
 | Change these instructions or a skill | `writing-for-agents`. Skills in `.agents/skills` are copies from the library: change them with `skill-library`. `skill/llm-wiki` is a part of this program and is changed here |
