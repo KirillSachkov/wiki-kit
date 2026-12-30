@@ -4,12 +4,12 @@ The `pipeline` skill holds the order of work. Here is what this project decides.
 
 | Question | Here |
 | --- | --- |
-| Merge | Waits for the owner's «вливай» |
-| After the merge | [Release](#release) at once unless the assignment limits delivery to the merge |
+| Merge | Default for «сделай» or «реализуй» is Show. Present the checked result and evidence, set [`waiting`](issue-tracker.md) with a link and the decision needed, and stop before merging. «Сделай и влей» or «вливай» authorizes the merge after required checks and review without another confirmation. |
+| After the merge | Follow `Test` on `main`. [Release](#release) («выпусти»), install or deploy («задеплой») only when the owner explicitly requests that action. Development instructions take effect in updated checkouts without a product tag. |
 | Delivery | Main: a task branch, then `git push origin HEAD:main` as a fast-forward. What a person will notice gets a line under `## [Unreleased]` at the top of `CHANGELOG.md` and `CHANGELOG.ru.md` in the same change; add the heading when the last release took it |
 | Workplace | `git fetch origin && git worktree add -b task/<task> ~/Worktrees/wiki-kit/<task> origin/main`, run in the main checkout, the first line of `git worktree list` |
 | Checks | `node --test tests/*.test.mjs && cargo test --release --locked && cargo clippy --release --locked --all-targets -- -D warnings && shellcheck install.sh .github/pack.sh bench/bench`: under a minute from a clean checkout |
-| CI | `Test`, 2–3 minutes. A push to `main` runs `test (ubuntu-latest)`, which also installs and removes the packed program, and `test (windows-latest)`. macOS is tested only by you: run the checks on this Mac before every push to `main` and [before the tag](#release), a contributor's PR included. Follow it, the run appears some seconds after the push: `sleep 10; gh run watch --exit-status $(gh run list --workflow Test --commit $(git rev-parse HEAD) --json databaseId -q '.[0].databaseId')` |
+| CI | A push to `main` runs `test (ubuntu-latest)`, which also installs and removes the packed program, and `test (windows-latest)`. Run the checks on this Mac before every push to `main` and [before the tag](#release), a contributor's PR included. Find the push with `gh run list --workflow Test --event push --branch main --commit $(git rev-parse HEAD) --json databaseId -q '.[0].databaseId'`. Once it appears, run `gh run watch --exit-status <id>`. |
 | Verification | `verify-app` with [verify.md](verify.md) |
 | Tests | [testing.md](testing.md) |
 | Shared between sessions | The installed `wiki-kit` with `~/.config/wiki-kit`, `~/.cache/wiki-kit` and the real bases are the owner's: a task runs its own build by [verify.md](verify.md). The container `wiki-kit-bench` is one for all: `docker ps --filter name=wiki-kit-bench` shows whether somebody has it |
@@ -18,7 +18,7 @@ The `pipeline` skill holds the order of work. Here is what this project decides.
 
 Always full here, besides the common list:
 
-- `install.sh`, `install.ps1`, `INSTALL.md`, `skill/llm-wiki/`: people, their agents, `wiki-kit upgrade` and `skl get` read them from `main`, so the push already brings them to people. The permission to merge covers that publication;
+- `install.sh`, `install.ps1`, `INSTALL.md`, `skill/llm-wiki/` – readers, `wiki-kit upgrade` and `skl get` use files directly from `main`. Explain this immediate publication before pushing. Merge permission covers it subject to the assignment. For «влей без выпуска», stop before pushing if the push itself would release the change to users. Otherwise merge without tagging.
 - `src/life.rs`, `src/herdr.rs`: they write and delete files in a person's home;
 - whatever writes into a base: the table of contents, `new`;
 - the key and the host check of the page in `src/web.rs`, and which files of a base it gives out.
