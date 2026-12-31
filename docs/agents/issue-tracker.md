@@ -21,9 +21,9 @@ A task or an idea is an Issue of this repository. One label says where it stands
 Other labels, like `bug`, say what kind of task it is and stay beside these.
 <!-- /tasks -->
 
-- Use `to-spec` for a task or spec. Look for an existing Issue and read its comments first. State the goal. Under «Что должно работать» list one observable, repeatable result per line for review and verification. Expand the same Issue for a spec. Recording alone stops here.
+- Use `define-task` for a task or spec. Under «Что должно работать» list one observable, repeatable result per line for review and verification.
+- An assignment to build authorizes filing the missing Issue for that result. Keep the spec, steps from `plan`, dependencies and evidence on that Issue. This project requires no separate tickets for steps. Create a sub-issue only when the owner requests one for an independently managed result.
 - An Issue closes with the delivery of its change, by the merge of its PR, without a PR by hand after the push with the result. Ready work that waits for «вливай» is `waiting`; a remark after the delivery is a new Issue.
-- An assignment to build is the owner's word to file its Issue. Work split by `to-tickets` files its tickets the same way.
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 

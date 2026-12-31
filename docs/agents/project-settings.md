@@ -4,7 +4,7 @@ The `pipeline` skill holds the order of work. Here is what this project decides.
 
 | Question | Here |
 | --- | --- |
-| Merge | Default for «сделай» or «реализуй» is Show. Present the checked result and evidence, set [`waiting`](issue-tracker.md) with a link and the decision needed, and stop before merging. «Сделай и влей» or «вливай» authorizes the merge after required checks and review without another confirmation. |
+| Merge | Default for «делай», «сделай» or «реализуй» is Show. Present the checked result and evidence, set [`waiting`](issue-tracker.md) with a link and the decision needed, and stop before merging. «Сделай и влей» or «вливай» authorizes the merge after required checks and review without another confirmation. |
 | After the merge | Follow `Test` on `main`. [Release](#release) («выпусти»), install or deploy («задеплой») only when the owner explicitly requests that action. Development instructions take effect in updated checkouts without a product tag. |
 | Delivery | Main: a task branch, then `git push origin HEAD:main` as a fast-forward. What a person will notice gets a line under `## [Unreleased]` at the top of `CHANGELOG.md` and `CHANGELOG.ru.md` in the same change; add the heading when the last release took it |
 | Workplace | `git fetch origin && git worktree add -b task/<task> ~/Worktrees/wiki-kit/<task> origin/main`, run in the main checkout, the first line of `git worktree list` |
